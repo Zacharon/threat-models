@@ -1,0 +1,167 @@
+# DIRECTION
+
+How this repository was specified, what was decided, what went wrong while
+building it, and how to check each claim the README makes.
+
+## 1. Goal brief
+
+The owner's definition, verbatim:
+
+> Threat Model Repository: Create a GitHub repo with Mermaid diagrams using frameworks like MITRE ATT&CK, the cyber kill chain, or STRIDE to show end-to-end application security.
+
+Direction given with it, summarised: model three real sibling repositories
+(a one-time secret sharing app, a GitHub Actions security gate, a Terraform
+module for a private S3 bucket) instead of an imaginary web app. Use STRIDE
+per element on a data-flow diagram as the core, ATT&CK for the techniques
+that actually apply with ids looked up and not remembered, and a kill chain
+for one or two end-to-end scenarios per system. Every mitigation links to
+evidence in the modelled repository or says "gap". Keep a machine-readable
+source of truth and a script that validates it, with negative controls. List
+the gaps the modelling exposed, with a concrete change for each, and do not
+edit the modelled repositories. Say what was and was not validated.
+
+## 2. Decisions
+
+| Decision | Alternatives | Why |
+|---|---|---|
+| The model is YAML (`models/<system>/model.yaml`) and all Markdown is generated from it | Write Markdown tables by hand and lint them; keep diagrams in separate `.mmd` files | A threat table that is typed twice drifts. Generating the page, the data-flow diagram and the kill chain diagrams from one file means the diagram cannot show an element the table does not have. `--check` fails on any difference |
+| Data-flow diagrams are built from `boundaries`, `elements` and `flows` | Hand-drawn Mermaid | Same reason. It also lets the validator check that every threat sits on a real element and that its STRIDE category applies to that element type |
+| STRIDE per element is enforced: spoofing and repudiation on external entities, all six on processes, tampering, repudiation, disclosure and denial of service on stores, tampering, disclosure and denial of service on flows | Free choice of category per row | It is the method the README claims. A fixture puts spoofing on a data store and must be rejected. Repudiation is allowed on stores because the only stores it is used on are logs |
+| An evidence pointer is `{repo, path, contains}`, read with `git show <commit>:<path>` | Check the working tree; check only that the path exists; link by line number | Reading at the commit means the result does not depend on what is checked out or uncommitted. `contains` ties the pointer to the text the row relies on, so a file that is later gutted fails. Line numbers break on any edit above them |
+| Commits are pinned in `sources.yaml` | Track each repository's HEAD | The models describe code as it was read. If a repository moves on, the pointers still resolve at the pinned commit and the run notes that HEAD differs |
+| Evidence paths are printed as text, not links | Link to `github.com/<owner>/<repo>/blob/<commit>/<path>` now | The modelled repositories were not published when this was written, so every link would be dead. Setting `url` in `sources.yaml` turns them all into links on the next run |
+| When a modelled repository is not on disk, its pointers are skipped with a message, and `reports/` is not rewritten | Fail; pass silently | CI does not have the repositories. A silent pass would be a lie, and a failure would make CI useless. The committed report is the record of the last run that did resolve them. `--require-siblings` turns the skip into a failure |
+| ATT&CK: Enterprise matrix, version 20.1, snapshot of every technique id with name, tactics and retired flag | Commit only the ids used; commit the whole STIX bundle; call the ATT&CK site at run time | The whole index is about 100 KB and lets the validator reject any wrong id, not only ones outside a hand-picked list. The bundle is about 55 MB. A network call would make the check unrepeatable |
+| The validator checks the technique name as well as the id | Check ids only | A real id with the wrong name next to it is the likelier mistake, and it is invisible to an id-only check |
+| Each model must say why each technique applies | A bare id list | Mapping for the sake of mapping is the failure this field prevents. A technique described but not used, or used but not described, fails |
+| Lockheed Martin Cyber Kill Chain, all seven stages per scenario, with "not applicable" allowed | Unified Kill Chain; only the stages that fit | The seven stages are the ones a hiring manager knows. Forcing a command channel into a cloud API attack would be false, so the stage is kept and marked. The Unified Kill Chain is named in the README as the next step |
+| A kill chain step can only be "stopped", "narrowed" or "detected" by a threat row that has an evidence-backed mitigation | Free text | Otherwise a diagram could show a control that no row backs. A fixture claims a stop by a gap and must be rejected |
+| Kill chain diagrams are flowcharts generated from the steps | Hand-written sequence diagrams | One generator, one syntax to validate, colour by outcome |
+| Risk is likelihood 1 to 3 times impact 1 to 3, rated with existing controls, with a required sentence of reasoning | CVSS; DREAD; a bare High, Medium, Low | CVSS scores vulnerabilities, not design threats. A three by three scale is coarse enough to defend and the sentence is what a reader can argue with |
+| Finding severity is separate from threat risk, and each finding has a required `known` field | Reuse the risk score; list gaps without saying whether the repository already admits them | Severity is about what the change is worth. `known` stops a limit the author already wrote down from being presented as a discovery |
+| Findings carry a global `rank`, and ranks must follow severity | Sort by severity and id | "Most serious first" needs an order inside each severity, and that is a judgement that should be written down |
+| The finding about missing branch rulesets lives in the cloud-baseline model and names two repositories | A fourth model for cross-repository findings | It belongs to a threat row in that model. A finding lists the repositories it applies to |
+| Negative controls are one valid fixture plus files that each describe one change to it | Twelve full copies of a model | Each control shows the single fault that must be caught, and a fixture cannot fail for an unrelated reason without the test noticing: it asserts that only the expected check failed |
+| Tests build a small git repository in a temporary folder for evidence checks | Depend on the real modelled repositories | The evidence checks then run in CI. Tests that need the real repositories skip with a message when they are absent |
+| Two Mermaid checks: a structural check in Python that always runs, and Mermaid's own parser through Node when installed | Only a structural check; `mermaid-cli`, which downloads a browser | The structural check knows only the subset generated here. The real parser knows the grammar. A browser download was ruled out by disk space, and parsing does not need one: `jsdom` supplies the DOM that Mermaid asks for |
+| No CWE or CAPEC mapping | Add a CWE column | The brief names three frameworks. A fourth id column would need its own pinned snapshot to meet the same standard |
+| `demo.py` is the entry point, with a thin Makefile | Make only | `make` is not installed on the build machine |
+
+### Dependencies and tools
+
+| What | Version | Used for | How it is pinned |
+|---|---|---|---|
+| Python | 3.11 or newer (3.11 used) | Everything | `uv venv --python 3.11` locally, `setup-python` in CI |
+| PyYAML | 6.0.3 | Reading the models | `requirements.txt`, compiled with hashes by `uv pip compile --universal --generate-hashes` |
+| pytest | 9.0.3 | Tests | Same file. Its transitive packages (colorama on Windows, iniconfig, packaging, pluggy, pygments) are hash-locked there too |
+| git | any recent | Reading files at a commit | Not pinned |
+| Node.js | 20 or newer (24 used) | Optional: runs the Mermaid parser | `setup-node` in CI |
+| mermaid | 12.3.0 | Parsing diagrams | `tools/mermaid-check/package-lock.json`, installed with `npm ci --ignore-scripts` |
+| jsdom | 31.0.1 | The DOM Mermaid needs to load | Same lockfile |
+| uv | 0.12.15 | Creating the environment and compiling requirements | Local tool, not needed to run anything |
+| actionlint | 1.7.12 | Linting the workflow | Run locally by path. Not run in CI: see section 4 |
+| actions/checkout, actions/setup-python, actions/setup-node | v7.0.1, v7.1.0, v7.1.0 | CI | Full commit ids, each looked up with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` |
+
+## 3. Corrections
+
+> **Status: no owner review of this code yet.** This repository was built by an AI agent from the brief above in one autonomous run. Entries below are real or absent. The owner adds entries as they review.
+
+## 4. What the AI got wrong
+
+Real failures from this run, in the order they happened.
+
+1. **ATT&CK ids from memory were out of date.** Before writing any model I
+   listed the candidate ids I expected to use against the freshly built
+   snapshot. Two were retired in ATT&CK 20.1: T1562.008 (Disable or Modify
+   Cloud Logs; the current id is T1685.002 Disable or Modify Cloud Log) and T1656
+   (Impersonation; the current id is T1684.001). The Defense Evasion tactic I expected does
+   not exist in this release. Had the models been written first, those ids
+   would have gone in. This is why `tests/fixtures/bad/02-retired-technique.yaml`
+   exists.
+2. **I assumed the wrong Mermaid major version.** I expected 11.x. `npm view
+   mermaid version` returned 12.3.0, which is what is pinned.
+3. **The first YAML drafts had quoting errors.** Two element names contained
+   commas inside a flow mapping, and one `contains` value contained braces.
+   Both would have been parsed as extra keys or failed to parse. Found on a
+   read-through before the first run.
+4. **A kill chain rule was too strict as first written.** It required the
+   threat behind any control to be "mitigated" or "partial". One real step is
+   narrowed by a control on an accepted threat that has an evidence-backed
+   mitigation. The rule now requires a mitigation with evidence, and still
+   refuses a "stopped" outcome from an accepted or gap row.
+5. **One of 154 evidence pointers failed on the first run.** It quoted
+   "required reviewers" from `cloud-baseline/docs/deploy-with-oidc.md`, where
+   the phrase is split across a line break. The validator reported it and the
+   pointer now quotes a line that is in the file. The other 153 resolved first
+   time, which is weaker evidence than it sounds: a pointer that resolves
+   shows the text is there, not that I read it correctly.
+6. **A README sentence claimed more than I knew.** The first draft said the
+   pinned ATT&CK release "retired the Defense Evasion tactic". I only know the
+   tactic is absent from this release, not which release removed it. A second
+   sentence said AWS documentation had been read on the build date. Netlify's
+   and GitHub's were, for the claims the findings depend on. AWS's was not.
+   Both sentences were rewritten before the first commit.
+7. **Writing the test files in one shell command failed.** A long command
+   with several here-documents stopped with a quoting error and wrote
+   nothing. The files were then written one at a time.
+8. **The hygiene test failed on its own source.** On the first full test run,
+   66 tests passed and 1 failed: the test that searches committed files for
+   machine paths matched two of its own patterns in its own file (a folder
+   name written out in full, and a drive-letter pattern loose enough to match
+   `uses:\s` in a regular expression). The folder name is now built from two
+   pieces and the pattern requires an upper-case drive letter.
+9. **A required README phrase was split by a line wrap.** On the second full
+   run, 70 tests passed and 1 failed: the README test looks for the exact
+   words "not yet run on GitHub", and the paragraph had wrapped between
+   "run" and "on". The paragraph was rewrapped.
+10. **The test suite is slow.** About two minutes, because several tests run
+   the whole validator, and each run starts Node once and calls `git show`
+   once per file. Not fixed.
+11. **actionlint is not run in CI.** It was run locally on the workflow and
+    reported nothing. The two sibling repositories that lint workflows in CI
+    download a checksum-pinned actionlint to do it. This repository does not,
+    so in CI the workflow is checked only by the tests in
+    `tests/test_repository.py` (pins, permissions, triggers).
+
+Things that are limits and not mistakes are in the README under "What this
+does not prove".
+
+## 5. Verification
+
+Each claim in the README, and the command that checks it. Run them from the
+repository root with the environment active.
+
+| Claim | Command | What to look for |
+|---|---|---|
+| Every number in "The numbers" | `python demo.py --check` | Exit 0. The block is generated from the YAML and `--check` fails if the README differs. `python demo.py --json` prints the same counts under `models` |
+| Evidence pointers resolved | `python demo.py --require-siblings` with the modelled repositories next to this folder | "N of N pointers resolved" on the evidence line, and `reports/validation.md` unchanged |
+| A pointer that does not resolve fails the run | `python -m pytest -q tests/test_negative_controls.py -k dangling` | Passes |
+| An ATT&CK id that is not in the release fails the run | `python -m pytest -q tests/test_negative_controls.py -k "fake or retired or wrong"` | Passes |
+| A threat with no status fails the run | `python -m pytest -q tests/test_negative_controls.py -k status` | Passes |
+| Every negative control, as run by the entry point | `python demo.py` | The "Negative controls" list is all PASS (evidence ones SKIP without the modelled repositories) |
+| The Markdown cannot drift from the YAML | `python -m pytest -q tests/test_docs_and_cli.py -k "changed_model or hand_edited"` | Passes. Each test edits a copy and requires `--check` to fail |
+| ATT&CK version and source | `python -c "import json;d=json.load(open('data/attack/enterprise-techniques.json',encoding='utf-8'));print(d['version'],d['source_url'],d['source_sha256'])"` | Version, URL and hash of the bundle the snapshot was built from |
+| The snapshot can be rebuilt | Download the URL above, then `python tools/build_attack_snapshot.py <file> --retrieved 2026-11-16` and `git diff --stat data/` | No difference |
+| Every diagram passes the structural check | `python demo.py --check` | "Mermaid diagrams pass the structural check" is PASS |
+| Every diagram parses with Mermaid | `cd tools/mermaid-check && npm ci --ignore-scripts`, then `python demo.py --check --require-mermaid-parser` | "Mermaid diagrams parse with the Mermaid parser" is PASS and names the Mermaid version |
+| The parser can reject a diagram | `python -m pytest -q tests/test_mermaid.py -k rejects` | Passes |
+| Skips are reported, not hidden | `python demo.py --check --siblings <an empty folder>` | Exit 0, an evidence line starting SKIPPED, and a "NOT CHECKED in this run" line |
+| Text and JSON come from the same result | `python -m pytest -q tests/test_docs_and_cli.py -k json` | Passes |
+| The workflow pins actions and has a read-only token | `python -m pytest -q tests/test_repository.py -k workflow` and `actionlint` | Passes, and actionlint prints nothing |
+| No machine path or private name in any file | `python -m pytest -q tests/test_repository.py -k machine_path` | Passes |
+| The whole suite | `python -m pytest -q` | All pass. Tests that need the modelled repositories or the Mermaid parser are listed as skipped when those are absent |
+
+Fresh-clone check: recorded at the end of this file.
+
+## 6. Out of scope
+
+- Attacking anything. No scan, probe or exploit was run against any system.
+- Editing the modelled repositories. Findings are proposals.
+- Deploying, applying or pushing anything, in this repository or the others.
+- A model of `vuln-fix-log`. Its six planted flaws are application bugs with
+  their own write-ups. It would add a fourth table without adding a method.
+- CWE, CAPEC, OWASP ASVS or D3FEND mappings.
+- The Mobile and ICS ATT&CK matrices.
+- Rendering the diagrams. They are parsed, not drawn.
+- Checking that a rating or a technique choice is right. The validator checks
+  form and consistency. Judgement is written down so it can be reviewed.
