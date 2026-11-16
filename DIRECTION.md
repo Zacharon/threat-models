@@ -165,3 +165,27 @@ Fresh-clone check: recorded at the end of this file.
 - Rendering the diagrams. They are parsed, not drawn.
 - Checking that a rating or a technique choice is right. The validator checks
   form and consistency. Judgement is written down so it can be reviewed.
+
+## Fresh-clone check
+
+Run on 2026-11-16 on Windows, from the fifth commit, in a new clone in a
+temporary folder with a new Python 3.11 environment and
+`pip install --require-hashes -r requirements.txt`. The clone was deleted
+afterwards.
+
+| Step | Result |
+|---|---|
+| `python demo.py`, modelled repositories absent, Mermaid parser not installed | Verdict PASS, exit 0. Evidence check SKIPPED (154 pointers not checked), Mermaid parser SKIPPED, three controls skipped, all named on the "NOT CHECKED" line. Nothing rewritten, `reports/` left alone |
+| `npm ci --ignore-scripts` in `tools/mermaid-check` | Installed from the lockfile |
+| `python demo.py --require-siblings --require-mermaid-parser`, pointed at the modelled repositories | Verdict PASS. 154 of 154 pointers resolved, 13 diagrams parsed by mermaid 12.3.0, every negative control PASS. `git status` empty afterwards, so the committed reports and pages are what a rerun writes |
+| `python demo.py --check --json`, same setup | Valid JSON, verdict "pass", 10 checks, 15 negative controls, nothing skipped |
+| `python -m pytest -q` with the modelled repositories and the parser | 71 passed |
+| `python -m pytest -q` without the modelled repositories, as in CI | 69 passed, 2 skipped. The two skipped tests are the ones that resolve pointers in the real repositories, and each says so |
+
+Not part of this check: Linux. Every command above ran on Windows only. The
+workflow has not run, so the Ubuntu path is untested.
+
+A note on the commit history: the five commits before this one were made from
+one working tree after the suite had been run on it, not with a separate test
+run between each. The first three commits contain no tests, and the test that
+reads this file passes only from the fifth.
