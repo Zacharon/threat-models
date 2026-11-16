@@ -176,6 +176,20 @@ not under Corrections.
 17. **DIRECTION.md dated two ATT&CK revocations to the wrong release.** See
     item 1.
 
+Found by me while rechecking after the review, not by the reviewer:
+
+18. **The committed report depended on other repositories' checkouts.** It
+    recorded whether each modelled repository was checked out at its pinned
+    commit. secure-app and secure-pipeline gained commits during the review
+    round, so the fresh-clone check rewrote `reports/` with no change to this
+    repository, breaking the rule that a rerun must not churn the diff, and
+    `test_committed_report_matches_a_fresh_run...` failed in the main
+    checkout. Pointers are read at the pinned commit either way, so the
+    result never depended on it. That flag and its note are now printed by
+    the run and left out of `reports/` (`tm.cli.committed_record`), and a new
+    test moves a stand-in repository forward by one commit and requires the
+    committed record to stay the same.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 
@@ -221,8 +235,19 @@ Fresh-clone check: recorded at the end of this file.
 
 ## Fresh-clone check
 
-Run on 2026-11-16 on Windows, from the fifth commit, in a new clone in a
-temporary folder with a new Python 3.11 environment and
+Second run, after the cross-vendor review fixes, at commit 138b7b3. Same
+method as the first run below. Results: `python demo.py` without the
+modelled repositories or the parser PASS, with 155 pointers reported as not
+checked; with both, PASS, 155 of 155 resolved, 13 diagrams parsed by mermaid
+12.3.0; `--check --json` verdict "pass" with nothing skipped; pytest 71
+passed with the modelled repositories, 69 passed and 2 skipped without. One
+problem: the write-mode run changed `reports/`, because two modelled
+repositories had gained commits (section 4, item 18). That was fixed after
+this run, so this run's results are recorded here and not taken as proof of
+the fix. The fix's own check is the third run, below the first.
+
+First run, from the fifth commit: on 2026-11-16 on Windows, in a new clone in
+a temporary folder with a new Python 3.11 environment and
 `pip install --require-hashes -r requirements.txt`. The clone was deleted
 afterwards.
 

@@ -141,13 +141,41 @@ def test_committed_report_shows_a_passing_run_with_every_pointer_resolved():
     assert evidence["resolved"] == evidence["total"] and evidence["failed"] == 0 and evidence["skipped"] == 0
     assert all(control["status"] == "pass" for control in report["negative_controls"])
     assert "run" not in report  # what a run rewrote is not part of the committed record
+    # Nothing that depends on other repositories' checkouts is committed.
+    assert "notes" not in evidence
+    assert all("head_is_pinned_commit" not in entry for entry in evidence["repos"].values())
 
 
 def test_committed_report_matches_a_fresh_run_when_the_repositories_are_present(real_siblings, real_models):
     report = json.loads((ROOT / "reports" / "validation.json").read_text(encoding="utf-8"))
-    fresh = cli.run(siblings=real_siblings, write=False)
+    fresh = cli.committed_record(cli.run(siblings=real_siblings, write=False))
     assert fresh["evidence"] == report["evidence"]
     assert fresh["models"] == report["models"]
+    assert fresh == report
+
+
+def test_a_modelled_repository_gaining_a_commit_does_not_change_the_committed_record(good_model, fake_siblings, tmp_path, snapshot):
+    """Negative control for churn: the checkout moves, the record must not."""
+    from conftest import git
+
+    from tm.evidence import check_evidence
+
+    siblings, repos = fake_siblings
+    _, before = check_evidence([good_model], repos, siblings)
+    clone = tmp_path / "secure-app"
+    git(siblings, "clone", "-q", str(siblings / "secure-app"), str(clone))
+    (clone / "later.txt").write_text("a later commit\n", encoding="utf-8")
+    git(clone, "add", "later.txt")
+    git(clone, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "later")
+    _, after = check_evidence([good_model], repos, tmp_path)
+    assert before["repos"]["secure-app"]["head_is_pinned_commit"] is True
+    assert after["repos"]["secure-app"]["head_is_pinned_commit"] is False
+    assert after["notes"] and not before["notes"]
+
+    def record(stats):
+        return cli.committed_record({"evidence": stats})["evidence"]
+
+    assert record(before) == record(after)
 
 
 def test_replace_block_refuses_a_readme_without_markers():
