@@ -53,7 +53,11 @@ class RepoReader:
 def check_evidence(models: list[dict], repos: dict, siblings: Path, require: bool = False) -> tuple[Check, dict]:
     """Resolve every pointer. Returns the check and per-repository numbers."""
     check = Check("evidence", "Evidence pointers resolve at the recorded commits")
-    stats = {"total": 0, "resolved": 0, "skipped": 0, "failed": 0, "repos": {}}
+    # `notes` and `head_is_pinned_commit` describe the checkouts on disk, not the
+    # pinned inputs. They are shown in the run's output and left out of the
+    # committed report (tm.cli.committed_record), so that a modelled repository
+    # gaining commits does not change this repository's files.
+    stats = {"total": 0, "resolved": 0, "skipped": 0, "failed": 0, "repos": {}, "notes": []}
     readers: dict[str, RepoReader | None] = {}
     notes: list[str] = []
 
@@ -70,7 +74,7 @@ def check_evidence(models: list[dict], repos: dict, siblings: Path, require: boo
             entry["commit_found"] = True
             entry["head_is_pinned_commit"] = reader.head() == repos[name]["commit"]
             if not entry["head_is_pinned_commit"]:
-                notes.append(f"{name} has moved on from the pinned commit; pointers were read at the pinned commit")
+                stats["notes"].append(f"{name} is checked out at a later commit than the pinned one; its pointers were read at the pinned commit")
             readers[name] = reader
         stats["repos"][name] = entry
 

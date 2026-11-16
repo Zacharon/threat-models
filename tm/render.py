@@ -443,12 +443,16 @@ def render_report(result: dict) -> str:
         "## Modelled repositories",
         "",
         table(
-            ["Repository", "Pinned commit", "On disk", "Commit found", "Checked out at the pinned commit"],
+            ["Repository", "Pinned commit", "On disk", "Commit found"],
             [
-                [f"`{name}`", f"`{entry['commit']}`", *["yes" if entry[key] else "no" for key in ("present", "commit_found", "head_is_pinned_commit")]]
+                [f"`{name}`", f"`{entry['commit']}`", *["yes" if entry[key] else "no" for key in ("present", "commit_found")]]
                 for name, entry in result["evidence"]["repos"].items()
             ],
         ),
+        "",
+        "Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained "
+        "commits since gives the same result. Whether each one is checked out at its pinned commit is printed by "
+        "the run and not recorded here, so that this file does not change when another repository does.",
         "",
         "## Negative controls",
         "",

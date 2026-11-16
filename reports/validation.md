@@ -14,18 +14,20 @@ Verdict: **PASS**
 | ATT&CK ids exist in the pinned 20.1 snapshot, with the right names | PASS | 3 model(s) |
 | Kill chains have seven ordered stages and controls backed by threat rows | PASS | 3 model(s) |
 | Findings are complete, ranked and tied to threats | PASS | 3 model(s) |
-| Evidence pointers resolve at the recorded commits | PASS | 155 of 155 pointers resolved; secure-pipeline has moved on from the pinned commit; pointers were read at the pinned commit |
+| Evidence pointers resolve at the recorded commits | PASS | 155 of 155 pointers resolved |
 | Generated Markdown matches the models | PASS | 5 generated files are in sync with the models |
 | Mermaid diagrams pass the structural check | PASS | 13 diagram(s) |
 | Mermaid diagrams parse with the Mermaid parser | PASS | 13 diagram(s), mermaid 12.3.0 |
 
 ## Modelled repositories
 
-| Repository | Pinned commit | On disk | Commit found | Checked out at the pinned commit |
-|---|---|---|---|---|
-| `cloud-baseline` | `3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1` | yes | yes | yes |
-| `secure-app` | `17885e636ee1e4370f425a50518b73b4178d8064` | yes | yes | yes |
-| `secure-pipeline` | `7328499ab2f8c0bb4acd69ecd85714d0eb34160d` | yes | yes | no |
+| Repository | Pinned commit | On disk | Commit found |
+|---|---|---|---|
+| `cloud-baseline` | `3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1` | yes | yes |
+| `secure-app` | `17885e636ee1e4370f425a50518b73b4178d8064` | yes | yes |
+| `secure-pipeline` | `7328499ab2f8c0bb4acd69ecd85714d0eb34160d` | yes | yes |
+
+Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained commits since gives the same result. Whether each one is checked out at its pinned commit is printed by the run and not recorded here, so that this file does not change when another repository does.
 
 ## Negative controls
 

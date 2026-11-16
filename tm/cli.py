@@ -162,11 +162,27 @@ def run(
     }
     report_written = False
     if write and models_ok and evidence_ran:
-        write_text(root / "reports" / "validation.json", json.dumps(result, indent=2, ensure_ascii=False) + "\n")
-        write_text(root / "reports" / "validation.md", render.render_report(result))
+        record = committed_record(result)
+        write_text(root / "reports" / "validation.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+        write_text(root / "reports" / "validation.md", render.render_report(record))
         report_written = True
     result["run"] = {"wrote_files": write, "rewritten": rewritten, "report_written": report_written}
     return result
+
+
+def committed_record(result: dict) -> dict:
+    """What reports/ keeps: the result minus anything that depends on the state of other checkouts.
+
+    Whether a modelled repository is checked out at its pinned commit, and the
+    notes saying so, change whenever that repository gains a commit. Pointers
+    are read at the pinned commit either way, so the outcome does not change,
+    and the committed report should not either.
+    """
+    record = json.loads(json.dumps({key: value for key, value in result.items() if key != "run"}))
+    record["evidence"].pop("notes", None)
+    for entry in record["evidence"]["repos"].values():
+        entry.pop("head_is_pinned_commit", None)
+    return record
 
 
 def text_report(result: dict) -> str:
@@ -182,6 +198,8 @@ def text_report(result: dict) -> str:
     for check in result["checks"]:
         lines.append(f"  {marks[check['status']]}  {check['name']}: {check['detail']}")
         lines += [f"        - {problem}" for problem in check["problems"]]
+        if check["id"] == "evidence":
+            lines += [f"        note: {note}" for note in result.get("evidence", {}).get("notes", [])]
     lines += ["", "Negative controls (each fixture must be rejected by the named check)"]
     for control in result["negative_controls"]:
         lines.append(f"  {marks[control['status']]}  {control['fixture']} -> {control['expect_check']}: {control['seen']}")
