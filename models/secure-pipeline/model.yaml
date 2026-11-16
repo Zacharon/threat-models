@@ -164,8 +164,9 @@ threats:
     impact: 3
     rationale: >-
       Pins mean an attacker has to compromise the exact commit, hash or digest already recorded, not just move a tag.
-      If they did, the code would run in the job that produces the verdict.
-    status: mitigated
+      If they did, the code would run in the job that produces the verdict, and could report a clean result. A
+      falsified verdict is the gate silently defeated.
+    status: partial
     mitigations:
       - control: Every action is pinned to a full commit id, and an unpinned one fails the workflow stage.
         evidence:
@@ -181,9 +182,12 @@ threats:
         evidence:
           - {repo: secure-pipeline, path: .github/dependabot.yml, contains: "default-days: 7"}
     residual: >-
-      A pin trusts whatever was at that commit on the day it was recorded, and an update pull request that changes
-      forty hex characters is hard to review. The image build also runs `apk upgrade`, which the Dockerfile
-      documents as a deliberate trade against reproducibility.
+      A pin stops later substitution. It does not stop a version that was already malicious when it was chosen,
+      and an update pull request that changes forty hex characters is hard to review. Code from a pinned action or
+      package runs inside the job that produces the verdict, so it can make the gate report a pass with no
+      credential at all. The image build also runs `apk upgrade`, which installs whatever Alpine packages are
+      current at build time, unpinned. The Dockerfile documents that as a deliberate trade against
+      reproducibility.
 
   - id: SP-05
     title: A malicious scanner release is installed and reports a clean result

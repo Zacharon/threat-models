@@ -315,9 +315,12 @@ threats:
     stride: T
     attack: [T1195.001]
     likelihood: 1
-    impact: 2
-    rationale: Everything downloaded is pinned by hash or digest, and the job has no cloud credential to steal.
-    status: mitigated
+    impact: 3
+    rationale: >-
+      Everything downloaded is pinned by hash or digest, so an attacker has to compromise a version that was already
+      recorded. If they did, the tool runs in the job that decides whether the Terraform passes, and could report a
+      pass. A falsified verdict is the gate silently defeated, credential or not.
+    status: partial
     mitigations:
       - control: Terraform, TFLint, Trivy and actionlint are pinned by version and SHA-256, and Trivy's rule bundle by digest.
         evidence:
@@ -326,9 +329,14 @@ threats:
       - control: The provider is pinned by a committed lock file, and Python packages are installed with hash checking.
         evidence:
           - {repo: cloud-baseline, path: tests/test_secure_gate.py, contains: test_lock_file_is_honoured, label: test}
-      - control: The workflow holds no cloud credential and never applies, so a compromised tool reaches nothing.
+      - control: The workflow holds no cloud credential and never applies, so a compromised tool cannot change AWS from the job.
         evidence:
           - {repo: cloud-baseline, path: tests/test_workflow.py, contains: test_workflow_holds_no_cloud_credentials_and_never_applies, label: test}
+    residual: >-
+      Hashes and digests stop later substitution, not a release that was malicious when it was pinned. A compromised
+      Terraform, provider, scanner or rule bundle can make the gate pass a change it should fail, and the change
+      then reaches AWS through the next apply, whoever runs it. The Python hashes were recorded from the package
+      index, not checked against a signature.
 
   - id: CB-11
     title: The deploy role is assumed by a run that is not the reviewed workflow on main
@@ -360,11 +368,12 @@ threats:
     element: P1
     stride: E
     attack: [T1098.003]
-    likelihood: 1
+    likelihood: 2
     impact: 3
     rationale: >-
-      It needs a merged change or the deploy role itself. The deploy role must be able to edit one role and one
-      policy, and without a ceiling that is enough to mint any permission in the account.
+      It needs one precondition: a merged change, or the deploy role itself. The deploy role must be able to edit one
+      role and one policy, and without a ceiling that is enough to mint any permission in the account. The gate
+      would flag a broadened reader policy, but nothing stops a merge over a red check (F-CB-4).
     status: partial
     mitigations:
       - control: The reader policy is asserted to be exactly list and read, and the plan scan evaluates IAM checks that the HCL scan cannot.
@@ -482,7 +491,8 @@ kill_chains:
     title: A pull request tries to make the bucket public
     summary: >-
       The attack the gate was built for. An outsider proposes a change that removes the public access block and adds
-      a public statement, with suppression comments to quiet the scanners.
+      a public statement, with suppression comments to quiet the scanners. The gate catches it. What the gate cannot
+      do is stop a merge: with no ruleset, a red check is information for the person who presses merge.
     steps:
       - stage: reconnaissance
         action: Read the module and the gate configuration to see which checks a change must pass.
@@ -498,25 +508,27 @@ kill_chains:
         outcome: proceeds
       - stage: exploitation
         action: CI runs the gate on the change.
-        outcome: stopped
+        outcome: detected
         threat: CB-09
-        control: terraform test fails on the missing block, Trivy fails on any severity, and a Checkov-honoured skip that is not in the inventory fails the verdict.
+        control: terraform test fails on the missing block, Trivy fails on any severity, and a Checkov-honoured skip that is not in the inventory fails the verdict. The pull request shows a red check.
       - stage: installation
-        action: Get the change merged.
-        outcome: not-reached
-        note: Only if a maintainer merges over a red check. No ruleset prevents that (F-CB-4).
+        action: A maintainer merges anyway, persuaded that the failures are noise or not reading them.
+        outcome: proceeds
+        threat: CB-09
+        note: No ruleset makes the check required (F-CB-4). The push to main runs CI again and fails again, after the change has landed.
       - stage: command-and-control
         action: No channel is needed.
         outcome: not-applicable
       - stage: actions-on-objectives
-        action: Wait for an apply and read the bucket anonymously.
-        outcome: not-reached
-        note: There is no apply job. A person would have to run one.
+        action: Someone applies main, the bucket becomes public, and the attacker reads it anonymously.
+        attack: [T1530]
+        outcome: proceeds
+        note: There is no apply job, so a person has to run the apply. An account-level public access block, out of scope here, would still refuse the public policy.
 
 holds_up:
-  - Public exposure. Four fixed settings, no ACLs, three scanners and a negative control stand between a change and a public bucket (CB-01, KC-CB-2).
+  - Public exposure. Four fixed settings, no ACLs, three scanners and a negative control make a change that exposes the bucket fail loudly (CB-01, KC-CB-2). Without a ruleset, failing loudly is as far as it goes (F-CB-4).
   - Transport. The TLS deny is on both buckets and checked by a custom rule written because the built-in one misses private buckets (CB-02).
-  - CI supply chain. Every download is pinned by hash or digest and the job holds no cloud credential (CB-10).
+  - CI supply chain. Every download is pinned by hash or digest, so no tool can be swapped after it was chosen, and the job holds no cloud credential (CB-10, partly mitigated).
   - Input validation. A caller cannot pass a wildcard or account-root principal, and no security setting is an input at all (CB-03, CB-13).
 
 findings:
@@ -613,7 +625,8 @@ findings:
       why a gate without it is advice.
     reasoning: >-
       Medium. In cloud-baseline and secure-app a failing check is a red mark on a pull request that can still be
-      merged, and a direct push to main skips the check entirely. secure-pipeline already solved this, so the gap is
+      merged, and a direct push to main lands first and is checked afterwards: the push runs CI, and a failure then
+      reports a problem that is already on main. secure-pipeline already solved this, so the gap is
       one of consistency across the portfolio. It is not high because both repositories have one maintainer and
       neither deploys from CI.
     suggested_change: >-

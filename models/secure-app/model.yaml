@@ -303,8 +303,10 @@ threats:
           - {repo: secure-app, path: public/js/crypto.js, contains: authentication failed}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-08, label: check SC-08}
     residual: >-
-      The header is not preloaded, so a first visit typed as http:// relies on the platform's redirect. On a
-      netlify.app address the owner cannot change that.
+      On the netlify.app address there is no plain-HTTP first visit in a browser that uses a preload list: the
+      whole .app top-level domain is in Chromium's HSTS preload list with include_subdomains (checked 2026-11-16).
+      A custom domain would not be. The site's own header has no preload directive, so a first visit to a custom
+      domain typed as http:// would rely on the platform's redirect until the domain is submitted for preloading.
 
   - id: SA-09
     title: Storage is filled until the cap closes intake for everyone
@@ -332,7 +334,8 @@ threats:
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-16, label: check SC-16}
     residual: >-
       The cap turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps intake
-      closed until it expires, and there is no tool to purge it sooner. The cap is checked hourly, so the store can
+      closed until it expires. There is no selective purge command. The manual route in docs/operations.md, listing
+      the store and deleting keys, does not tell junk from real secrets, so it destroys unread secrets with the junk. The cap is checked hourly, so the store can
       overshoot it between sweeps.
     finding: F-SA-4
 
@@ -479,17 +482,25 @@ threats:
     stride: T
     attack: [T1195.001]
     likelihood: 1
-    impact: 2
-    rationale: CI holds no secret and cannot deploy, so a compromised job can falsify a result but cannot reach the site.
-    status: mitigated
+    impact: 3
+    rationale: >-
+      CI holds no secret and cannot deploy, so a compromised CI job cannot reach the site. It can still falsify the
+      result of every test and security check, which is the verification step silently defeated. The same
+      development dependencies also run on the owner's workstation.
+    status: partial
     mitigations:
       - control: Actions are pinned to commit ids, the token is read-only, checkout does not keep it, and dependencies are installed without scripts.
         evidence:
           - {repo: secure-app, path: .github/workflows/ci.yml, contains: "persist-credentials: false"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-18, label: check SC-18}
     residual: >-
-      This holds while deploys are manual. The deploy guide's alternative, building from GitHub, would put the
-      repository and its pull requests on the deploy path.
+      Pins stop later substitution, not a version that was malicious when it was chosen. A falsified CI pass is not
+      caught by anything else in CI. The development dependencies (eslint, jsdom and their trees) also run on the
+      owner's workstation, in `node demo.mjs` during every deploy and with install scripts enabled when
+      dependencies are updated with `npm install`. The Netlify CLI is signed in on that machine, so a compromised
+      development dependency is a route to SA-01. The deploy guide's alternative, building from GitHub, would add
+      the repository and its pull requests to the deploy path.
+    finding: F-SA-2
 
 kill_chains:
   - id: KC-SA-1
@@ -618,7 +629,7 @@ holds_up:
   - Input handling. Both endpoints accept one exact shape, cap the body by counted bytes and return fixed error bodies. Nothing to add (SA-14).
   - Output handling. textContent, a strict Content-Security-Policy and a lint rule are three separate barriers to script injection (SA-07).
   - Honesty about the one-time read. The app's document says which store each property was verified against and what remains conditional (SA-05).
-  - CI. Read-only token, no secrets, pinned actions, no deploy from CI (SA-18).
+  - CI. Read-only token, no secrets, pinned actions and no deploy from CI, so a compromised CI job cannot reach the site. It can still report a false pass (SA-18, partly mitigated).
 
 findings:
   - id: F-SA-1
@@ -655,7 +666,7 @@ findings:
     severity: low
     title: The deploy bundles the workstation's node_modules without reinstalling from the lockfile
     repos: [secure-app]
-    threats: [SA-02]
+    threats: [SA-02, SA-18]
     evidence:
       - {repo: secure-app, path: scripts/deploy.mjs, contains: working tree committed}
       - {repo: secure-app, path: docs/deploy.md, contains: netlify deploy --prod}
@@ -695,20 +706,25 @@ findings:
   - id: F-SA-4
     rank: 12
     severity: low
-    title: Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early
+    title: Filling the storage cap closes intake for up to seven days, and there is no selective purge
     repos: [secure-app]
     threats: [SA-09]
     evidence:
       - {repo: secure-app, path: src/server/store.js, contains: "maxStoredSecrets: 5000"}
       - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
       - {repo: secure-app, path: docs/operations.md, contains: Taking it down fast}
+      - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:list secrets"}
     known: >-
       Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does
-      not say how long intake then stays closed or that the operator has no purge.
+      not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it,
+      delete the keys) as part of taking the service down, which removes the junk and every real unread secret
+      with it. There is no command that removes only the junk.
     reasoning: >-
       Low. No secret is exposed and the service is a demonstration. But the cost to the attacker is one hour from
-      nine addresses, the outage lasts as long as the longest lifetime, and it can be repeated.
+      nine addresses, and it can be repeated. The owner then chooses between an outage as long as the longest
+      lifetime and emptying the store by hand, which destroys every real unread secret along with the junk.
     suggested_change: >-
-      Add an owner command that deletes unread secrets by expiry range (ids start with their expiry time, so the
-      sweep can already tell them apart) and document it under "Taking it down fast". Consider refusing the seven-day
-      lifetime once the store is more than half full.
+      Add an owner command that deletes unread secrets whose expiry falls in a given range (ids start with their
+      expiry time, so a flood shows up as a dense range the sweep can already read) and document it under "Taking
+      it down fast", including that it also deletes any real secret created in that window. Consider refusing the
+      seven-day lifetime once the store is more than half full, which shortens the outage either way.
