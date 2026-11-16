@@ -1,0 +1,714 @@
+id: secure-app
+title: Burn Note, a one-time secret sharing web app
+repo: secure-app
+summary: >-
+  A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a
+  Netlify Function, and puts the key in the link fragment. The recipient's browser
+  fetches the ciphertext once, the server deletes it, and the browser decrypts it.
+deployment_note: >-
+  The app is not deployed. This model describes the code and its documented Netlify
+  hosting. Nothing here was observed on a live site.
+scope:
+  - The browser code, the three Netlify Functions, the Blobs store and the function log.
+  - The deploy path from the owner's workstation to Netlify, as scripted and documented.
+out_of_scope:
+  - The CI workflow in depth. It gets one row here; the pipeline model covers that attack surface.
+  - Netlify's own infrastructure, beyond what the app relies on it to do.
+not_covered:
+  - Malware, extensions or shoulder surfing on the sender's or recipient's device.
+  - Legal process served on the hosting provider. It would yield ciphertext without keys.
+  - Any behaviour of a deployed site. The rate limit, the one-time read on the hosted store and the headers as served are untested until the owner deploys and runs the app's live check.
+
+assets:
+  - {id: A1, name: The plaintext secret, why: The reason the service exists.}
+  - {id: A2, name: The AES key in the link fragment, why: With the ciphertext it gives the plaintext.}
+  - {id: A3, name: The ciphertext at rest, why: "Useless without A2, but it is what an attacker pairs with a stolen link."}
+  - {id: A4, name: The one-time property, why: A second reader must be impossible and a first reader must be noticeable.}
+  - {id: A5, name: Intake and quota, why: A free anonymous service can be filled or exhausted.}
+  - {id: A6, name: The JavaScript the site serves, why: It is the only code that sees A1 and A2.}
+  - {id: A7, name: The Netlify account and the deploy path, why: They decide what A6 is.}
+
+boundaries:
+  - {id: Z1, name: Sender device, trust: The sender}
+  - {id: Z2, name: "Link channel: chat, mail, clipboard", trust: Nobody the app can name}
+  - {id: Z3, name: Recipient device, trust: The recipient}
+  - {id: Z4, name: Internet, trust: Nobody}
+  - {id: Z5, name: Netlify edge, trust: Netlify and the account owner}
+  - {id: Z6, name: Netlify Functions, trust: Netlify and the account owner}
+  - {id: Z7, name: Netlify storage, trust: Netlify and the account owner}
+  - {id: Z8, name: Owner workstation and repository, trust: The owner}
+
+elements:
+  - {id: X1, name: Sender, type: external, boundary: Z1}
+  - {id: P1, name: Create page script, type: process, boundary: Z1}
+  - {id: D1, name: "Link at rest: chat history, clipboard, browser history", type: store, boundary: Z2}
+  - {id: X2, name: Recipient, type: external, boundary: Z3}
+  - {id: P2, name: Reveal page script, type: process, boundary: Z3}
+  - {id: X3, name: Anonymous client, type: external, boundary: Z4}
+  - {id: P3, name: "CDN: static files and headers", type: process, boundary: Z5}
+  - {id: P4, name: Per-IP rate limit, type: process, boundary: Z5}
+  - {id: P5, name: Function create, type: process, boundary: Z6}
+  - {id: P6, name: Function reveal, type: process, boundary: Z6}
+  - {id: P7, name: "Function sweep, hourly", type: process, boundary: Z6}
+  - {id: D2, name: Blobs store secrets, type: store, boundary: Z7}
+  - {id: D3, name: Function log, type: store, boundary: Z7}
+  - {id: X4, name: Owner, type: external, boundary: Z8}
+  - {id: P8, name: Deploy with the Netlify CLI, type: process, boundary: Z8}
+  - {id: D4, name: Working tree and node_modules, type: store, boundary: Z8}
+
+flows:
+  - {id: F1, from: X1, to: P1, label: plaintext typed}
+  - {id: F2, from: P3, to: P1, label: pages and scripts}
+  - {id: F3, from: P1, to: P4, label: "POST ciphertext, IV, lifetime"}
+  - {id: F4, from: P4, to: P5, label: requests under the limit}
+  - {id: F5, from: P5, to: D2, label: create-only write}
+  - {id: F6, from: P1, to: D1, label: link with id and key in the fragment}
+  - {id: F7, from: D1, to: P2, label: link opened}
+  - {id: F8, from: P3, to: P2, label: pages and scripts}
+  - {id: F9, from: P2, to: P4, label: POST id after a click}
+  - {id: F10, from: P4, to: P6, label: requests under the limit}
+  - {id: F11, from: P6, to: D2, label: "read, claim, delete"}
+  - {id: F12, from: P6, to: P2, label: ciphertext and IV}
+  - {id: F13, from: P2, to: X2, label: plaintext shown}
+  - {id: F14, from: P7, to: D2, label: delete expired and set the intake flag}
+  - {id: F15, from: P6, to: D3, label: event and one-way id tag}
+  - {id: F16, from: X3, to: P4, label: any request}
+  - {id: F17, from: X4, to: P8, label: deploy command}
+  - {id: F18, from: D4, to: P8, label: source and bundled dependencies}
+  - {id: F19, from: P8, to: P3, label: static files and function bundles}
+  - {id: F20, from: X4, to: D2, label: kill switch through the CLI}
+
+attack:
+  T1078.004:
+    name: Cloud Accounts
+    why: Whoever signs in to the Netlify account, or holds its CLI token, can publish a different site and read or delete the store.
+  T1195.002:
+    name: Compromise Software Supply Chain
+    why: The product is JavaScript delivered on every visit. Altering it before delivery defeats the encryption for every user after that.
+  T1195.001:
+    name: Compromise Software Dependencies and Development Tools
+    why: The function bundle includes one runtime dependency and is built from whatever is installed where the deploy runs.
+  T1648:
+    name: Serverless Execution
+    why: Every Netlify deploy carries its own function code, and all of them run with access to the same store.
+  T1530:
+    name: Data from Cloud Storage
+    why: The Blobs store holds every unread ciphertext and can be read through the account.
+  T1485:
+    name: Data Destruction
+    why: Deleting blobs, or consuming secrets through any deploy's reveal function, destroys unread secrets.
+  T1213.005:
+    name: Messaging Applications
+    why: Links are pasted into chat and stay in its history until someone opens them.
+  T1115:
+    name: Clipboard Data
+    why: The create page offers a copy button, so the full link passes through the clipboard.
+  T1217:
+    name: Browser Information Discovery
+    why: A link that was opened but not revealed stays in browser history with its fragment.
+  T1557:
+    name: Adversary-in-the-Middle
+    why: The page and its scripts travel over the network on every visit, and the first visit has no pinned HTTPS.
+  T1499.003:
+    name: Application Exhaustion Flood
+    why: The create endpoint stores data for anyone, and a storage cap closes intake when it fills.
+  T1499.002:
+    name: Service Exhaustion Flood
+    why: Both endpoints run on a free tier with a hard usage ceiling.
+  T1190:
+    name: Exploit Public-Facing Application
+    why: Two POST endpoints accept JSON from anyone.
+  T1567.003:
+    name: Exfiltration to Text Storage Sites
+    why: The service is an anonymous text store whose links delete themselves, which is what this technique looks for.
+  T1566.002:
+    name: Spearphishing Link
+    why: The hosting account is taken with a link to a fake sign-in page.
+  T1593.003:
+    name: Code Repositories
+    why: The repository is public, so limits, headers and the deploy procedure can be read before any attack.
+
+threats:
+  - id: SA-01
+    title: Whoever controls the hosting account serves altered JavaScript that sends the plaintext or the key somewhere else
+    element: P3
+    stride: T
+    attack: [T1078.004, T1195.002]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      One stolen Netlify session or CLI token is enough, and it exposes every secret created or read afterwards.
+      The repository can limit who else can change the script but cannot let a visitor verify it.
+    status: partial
+    mitigations:
+      - control: No script, style or connection is allowed from any origin but the site itself, so no third party can change the page.
+        evidence:
+          - {repo: secure-app, path: public/_headers, contains: "script-src 'self'"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-13, label: check SC-13}
+      - control: Deploying is a manual step by the owner, and the setup steps tell the owner to switch on two-factor authentication.
+        evidence:
+          - {repo: secure-app, path: docs/deploy.md, contains: two-factor authentication}
+    residual: >-
+      The account holder can always publish different code, and the headers that restrict the page are part of what
+      they publish. Two-factor authentication is an instruction in a document, not something the repository can check.
+      Nothing monitors the published site for a change the owner did not make.
+
+  - id: SA-02
+    title: The function bundle is built from the workstation's node_modules, which no step compares with the lockfile
+    element: D4
+    stride: T
+    attack: [T1195.001]
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      It needs a stale or tampered local install at the moment of a deploy. If that happens the reveal function,
+      which handles every ciphertext, is not the code that was audited.
+    status: partial
+    mitigations:
+      - control: The deploy script refuses to run with uncommitted changes and runs the tests and security checks first.
+        evidence:
+          - {repo: secure-app, path: scripts/deploy.mjs, contains: working tree committed}
+      - control: CI installs exactly the lockfile, without install scripts, and audits it.
+        evidence:
+          - {repo: secure-app, path: .github/workflows/ci.yml, contains: npm ci --ignore-scripts}
+    residual: >-
+      node_modules is git-ignored, so "working tree committed" says nothing about it. The deploy does not reinstall
+      from the lockfile and is not tied to a commit that CI passed.
+    finding: F-SA-2
+
+  - id: SA-03
+    title: Every deploy, including drafts and superseded ones, runs its own function code against the one production store
+    element: P6
+    stride: E
+    attack: [T1648, T1485]
+    likelihood: 2
+    impact: 2
+    rationale: >-
+      Netlify's documentation says a site-wide store is shared by all deploys and that each deploy keeps a permalink.
+      Old or draft function code can therefore reach live data. The data is ciphertext, so the damage is destroyed or
+      burned secrets and a closed intake, not disclosure.
+    status: gap
+    gap: >-
+      The functions open a site-wide store by a fixed name, the deploy guide tells the owner to test a draft deploy,
+      and nothing removes superseded deploys after a security fix.
+    finding: F-SA-1
+
+  - id: SA-04
+    title: Someone who gets the link before the recipient reads the secret
+    element: D1
+    stride: I
+    attack: [T1213.005, T1115, T1217]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      The link is a bearer credential that sits in a chat history, a clipboard or a mailbox for up to seven days.
+      Reading it gives the whole secret. The design accepts this and makes it noticeable instead.
+    status: partial
+    mitigations:
+      - control: A link works once, so a recipient who finds it dead learns that someone else read it.
+        evidence:
+          - {repo: secure-app, path: src/server/store.js, contains: "onlyIfNew: true"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-01, label: check SC-01}
+      - control: The key is removed from the address bar and the history entry once the link is used, and no Referer header is sent.
+        evidence:
+          - {repo: secure-app, path: public/js/reveal-page.js, contains: history.replaceState}
+          - {repo: secure-app, path: public/_headers, contains: "Referrer-Policy: no-referrer"}
+      - control: Unread secrets expire, after seven days at most.
+        evidence:
+          - {repo: secure-app, path: public/js/limits.js, contains: "maxTtlSeconds: 604800"}
+    residual: >-
+      Until it is used, the link is as safe as the channel it was sent through. The first person to press Reveal gets
+      the secret. Detection depends on the recipient reporting a dead link.
+
+  - id: SA-05
+    title: The same secret is returned twice, by replay or by two requests at the same moment
+    element: P6
+    stride: I
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      A second read needs a store whose create-only write is weaker than documented and a precisely timed request.
+      If it happened, the one-time property would be broken without any sign.
+    status: partial
+    mitigations:
+      - control: A claim marker is written with a create-only write, read back and compared with a nonce before the ciphertext is returned, then the ciphertext is deleted.
+        evidence:
+          - {repo: secure-app, path: src/server/store.js, contains: "!== nonce"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-02, label: check SC-02}
+      - control: A probe measures how many simultaneous readers win against the local Blobs server.
+        evidence:
+          - {repo: secure-app, path: scripts/race-probe.mjs}
+    residual: >-
+      Whether the hosted store's create-only write is atomic has not been tested. The app's own threat model says the
+      same and ships a live check for it. Until that runs, the claim is conditional.
+
+  - id: SA-06
+    title: The operator, the platform or someone who breaches the store reads stored secrets
+    element: D2
+    stride: I
+    attack: [T1530]
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      Reading the store yields ciphertext only. Turning it into plaintext needs the key, which never reaches the
+      server, so this row is only as strong as SA-01.
+    status: mitigated
+    mitigations:
+      - control: The browser encrypts before sending, and only the ciphertext, IV and lifetime are in the request.
+        evidence:
+          - {repo: secure-app, path: public/js/api.js, contains: "{ v, ciphertext, iv, ttl }"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-09, label: check SC-09}
+      - control: The key is placed only in the link fragment, which browsers do not send.
+        evidence:
+          - {repo: secure-app, path: public/js/create-page.js, contains: "buildFragment(id, key)"}
+
+  - id: SA-07
+    title: A secret that contains markup runs as script in the recipient's browser
+    element: P2
+    stride: T
+    likelihood: 1
+    impact: 3
+    rationale: Three independent controls each stop it, and a check tries to break them.
+    status: mitigated
+    mitigations:
+      - control: The decrypted text is written with textContent and is never parsed as HTML.
+        evidence:
+          - {repo: secure-app, path: public/js/reveal-page.js, contains: element.textContent = plaintext}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-10, label: check SC-10}
+      - control: The Content-Security-Policy allows no inline script.
+        evidence:
+          - {repo: secure-app, path: public/_headers, contains: "default-src 'none'"}
+      - control: Lint fails the build on the DOM APIs that parse HTML.
+        evidence:
+          - {repo: secure-app, path: eslint.config.js, contains: innerHTML}
+
+  - id: SA-08
+    title: A network attacker reads or alters pages and requests in transit
+    element: F8
+    stride: T
+    attack: [T1557]
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      It needs a position on the network and a visitor whose browser has not yet seen the HSTS header. Altered pages
+      would be as bad as SA-01 for that visitor.
+    status: partial
+    mitigations:
+      - control: Every static and API response carries a two-year HSTS header.
+        evidence:
+          - {repo: secure-app, path: public/_headers, contains: "Strict-Transport-Security: max-age=63072000"}
+          - {repo: secure-app, path: src/server/http.js, contains: Strict-Transport-Security}
+      - control: Requests carry ciphertext only, and AES-GCM rejects a changed ciphertext or IV.
+        evidence:
+          - {repo: secure-app, path: public/js/crypto.js, contains: authentication failed}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-08, label: check SC-08}
+    residual: >-
+      The header is not preloaded, so a first visit typed as http:// relies on the platform's redirect. On a
+      netlify.app address the owner cannot change that.
+
+  - id: SA-09
+    title: Storage is filled until the cap closes intake for everyone
+    element: P5
+    stride: D
+    attack: [T1499.003]
+    likelihood: 3
+    impact: 2
+    rationale: >-
+      Any anonymous client can do it with a short script. The cap is 5,000 and the limit is 10 creates a minute per
+      address, so 5,000 / (10 x 60) = 8.3: nine addresses fill it within the hour between sweeps. Secrets are not
+      exposed, but nobody can create one.
+    status: partial
+    mitigations:
+      - control: Every stored record has one fixed size, so a request cannot store more than its share.
+        evidence:
+          - {repo: secure-app, path: src/server/validate.js, contains: LIMITS.ciphertextChars}
+      - control: Creates are limited per client address.
+        evidence:
+          - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
+      - control: An hourly sweep deletes what expired and closes intake at a cap. The owner can close it by hand.
+        evidence:
+          - {repo: secure-app, path: src/server/store.js, contains: "maxStoredSecrets: 5000"}
+          - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:set secrets meta/intake closed"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-16, label: check SC-16}
+    residual: >-
+      The cap turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps intake
+      closed until it expires, and there is no tool to purge it sooner. The cap is checked hourly, so the store can
+      overshoot it between sweeps.
+    finding: F-SA-4
+
+  - id: SA-10
+    title: A flood of requests uses up the free hosting quota
+    element: P4
+    stride: D
+    attack: [T1499.002]
+    likelihood: 2
+    impact: 2
+    rationale: Per-address limits do not stop a distributed flood, and the free tier stops serving at its ceiling. Secrets become unavailable, not exposed.
+    status: partial
+    mitigations:
+      - control: Both endpoints declare a per-address rate limit, and refusals are answered before the store is touched.
+        evidence:
+          - {repo: secure-app, path: netlify/functions/reveal.mjs, contains: "windowLimit: 30"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-17, label: check SC-17}
+    residual: >-
+      The limit is configuration that has never been exercised on a deployed site. The app ships a probe for it and
+      says it has not been run.
+
+  - id: SA-11
+    title: A link scanner or chat preview opens the link and uses the secret up
+    element: P6
+    stride: D
+    likelihood: 1
+    impact: 2
+    rationale: Fetching or rendering the link requests nothing. Only a tool that clicks buttons would burn it, and then one secret is lost.
+    status: mitigated
+    mitigations:
+      - control: Loading the page makes no API call. Reading needs a click that sends a POST, and other methods are refused.
+        evidence:
+          - {repo: secure-app, path: src/server/http.js, contains: method_not_allowed}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-03, label: check SC-03}
+
+  - id: SA-12
+    title: A link with a damaged key burns the secret before the damage is noticed
+    element: P2
+    stride: D
+    likelihood: 1
+    impact: 2
+    rationale: >-
+      Links are pasted, not typed, so same-length corruption is rare. When it happens the secret is deleted and
+      cannot be recovered.
+    status: partial
+    mitigations:
+      - control: The page checks the shape of the whole fragment before any request, so a truncated link asks the server for nothing.
+        evidence:
+          - {repo: secure-app, path: public/js/crypto.js, contains: FRAGMENT_PATTERN.exec}
+    residual: >-
+      The check is on length and alphabet. A key with one wrong character has the right shape, so the page fetches
+      and deletes the secret and only then fails to decrypt it.
+    finding: F-SA-3
+
+  - id: SA-13
+    title: An id is guessed or forged to fetch or burn someone else's secret
+    element: P6
+    stride: S
+    likelihood: 1
+    impact: 2
+    rationale: The id has 128 random bits, each guess is rate limited, and a hit would yield ciphertext without a key.
+    status: mitigated
+    mitigations:
+      - control: Ids come from the platform CSPRNG, and an id that is expired or could not have been issued is refused before the store is read.
+        evidence:
+          - {repo: secure-app, path: src/server/ids.js, contains: getRandomValues}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-14, label: check SC-14}
+      - control: Unknown, expired and already-read ids get the same answer.
+        evidence:
+          - {repo: secure-app, path: src/server/handlers.js, contains: 'RequestError("not_found")'}
+
+  - id: SA-14
+    title: A malformed or oversized request reaches code that does not expect it
+    element: P5
+    stride: T
+    attack: [T1190]
+    likelihood: 1
+    impact: 2
+    rationale: Each endpoint accepts one exact shape and counts bytes as they arrive. The stored value is opaque to the server.
+    status: mitigated
+    mitigations:
+      - control: Exactly one request shape per endpoint, with extra fields refused.
+        evidence:
+          - {repo: secure-app, path: src/server/validate.js, contains: assertExactKeys}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-06, label: check SC-06}
+      - control: The body is capped by declared length and by counted bytes.
+        evidence:
+          - {repo: secure-app, path: src/server/http.js, contains: payload_too_large}
+
+  - id: SA-15
+    title: Another website makes a visitor's browser call the API, or frames the reveal page
+    element: P6
+    stride: E
+    likelihood: 1
+    impact: 1
+    rationale: There is no session or cookie to ride on. A cross-site caller could at most spend the visitor's rate limit.
+    status: mitigated
+    mitigations:
+      - control: Requests the browser marks as not same-origin are refused, only JSON is accepted, and no CORS header is sent.
+        evidence:
+          - {repo: secure-app, path: src/server/http.js, contains: 'fetchSite !== "same-origin"'}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-07, label: check SC-07}
+      - control: The pages cannot be framed.
+        evidence:
+          - {repo: secure-app, path: public/_headers, contains: "frame-ancestors 'none'"}
+
+  - id: SA-16
+    title: Application logs leak ciphertext, ids or client addresses
+    element: D3
+    stride: I
+    likelihood: 1
+    impact: 1
+    rationale: The logger can only write fields on a fixed list, and an id appears as a one-way tag.
+    status: mitigated
+    mitigations:
+      - control: Deny-by-default logging with a fixed field list.
+        evidence:
+          - {repo: secure-app, path: src/server/log.js, contains: LOG_FIELDS}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-15, label: check SC-15}
+    residual: What Netlify itself records about each request is outside the repository and has not been inspected.
+
+  - id: SA-17
+    title: The service is used as an anonymous, self-deleting text drop, and nobody can say who used it
+    element: P5
+    stride: R
+    attack: [T1567.003]
+    likelihood: 2
+    impact: 1
+    rationale: >-
+      It takes no skill and the service logs no address by design. Each drop is capped at 4,096 bytes and is readable
+      once, so it is slow, but it is exactly what the service does.
+    status: accepted
+    accepted_because: >-
+      Identifying users would cost the privacy the service exists to give. The limits bound the rate: one fixed-size
+      text per request, a per-address limit and one read.
+    mitigations:
+      - control: One fixed-size text per request and a per-address limit bound how much can be moved.
+        evidence:
+          - {repo: secure-app, path: public/js/limits.js, contains: MAX_PLAINTEXT_BYTES = 4096}
+
+  - id: SA-18
+    title: A compromised CI action or development dependency changes what is tested or leaks a credential
+    element: D4
+    stride: T
+    attack: [T1195.001]
+    likelihood: 1
+    impact: 2
+    rationale: CI holds no secret and cannot deploy, so a compromised job can falsify a result but cannot reach the site.
+    status: mitigated
+    mitigations:
+      - control: Actions are pinned to commit ids, the token is read-only, checkout does not keep it, and dependencies are installed without scripts.
+        evidence:
+          - {repo: secure-app, path: .github/workflows/ci.yml, contains: "persist-credentials: false"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: SC-18, label: check SC-18}
+    residual: >-
+      This holds while deploys are manual. The deploy guide's alternative, building from GitHub, would put the
+      repository and its pull requests on the deploy path.
+
+kill_chains:
+  - id: KC-SA-1
+    title: Reading a secret by getting to the link first
+    summary: >-
+      The most likely real attack needs no exploit. Someone with access to the channel the link was sent through
+      opens it before the recipient does.
+    steps:
+      - stage: reconnaissance
+        action: Notice that a team shares credentials as Burn Note links in a chat channel the attacker can read.
+        attack: [T1213.005]
+        outcome: proceeds
+        note: The channel is outside the app.
+      - stage: weaponization
+        action: Nothing to build. The link is the capability.
+        outcome: not-applicable
+      - stage: delivery
+        action: Copy an unread link out of the chat history.
+        attack: [T1213.005]
+        outcome: narrowed
+        threat: SA-04
+        control: Unread secrets expire, so only links younger than their lifetime are worth copying.
+      - stage: exploitation
+        action: Open the link and press Reveal before the recipient does.
+        outcome: proceeds
+        threat: SA-04
+        note: Anyone holding the link is the recipient as far as the server can tell.
+      - stage: installation
+        action: No foothold is needed.
+        outcome: not-applicable
+      - stage: command-and-control
+        action: No channel is needed.
+        outcome: not-applicable
+      - stage: actions-on-objectives
+        action: Read the plaintext and use the credential.
+        outcome: detected
+        threat: SA-04
+        control: The link is now dead. The recipient is told someone else may have opened it, if the recipient ever tries.
+
+  - id: KC-SA-2
+    title: Taking over the hosting account to serve altered JavaScript
+    summary: >-
+      The most damaging attack. It shows where the repository's controls end: they limit who else can change the
+      page, and stop having any say once the account that publishes it is lost.
+    steps:
+      - stage: reconnaissance
+        action: Read the public repository to learn the host, the deploy procedure and who the owner is.
+        attack: [T1593.003]
+        outcome: proceeds
+        note: The repository is public by design.
+      - stage: weaponization
+        action: Prepare a copy of the site whose create and reveal scripts also post the key, and a fake Netlify sign-in page.
+        outcome: proceeds
+      - stage: delivery
+        action: Send the owner a link to the fake sign-in page.
+        attack: [T1566.002]
+        outcome: proceeds
+        note: Nothing in the repository acts on the owner's mailbox.
+      - stage: exploitation
+        action: Sign in to the Netlify account with the captured credentials.
+        attack: [T1078.004]
+        outcome: narrowed
+        threat: SA-01
+        control: The setup steps tell the owner to switch on two-factor authentication. It is an instruction, not a check.
+      - stage: installation
+        action: Publish the altered site as a new production deploy.
+        attack: [T1195.002]
+        outcome: proceeds
+        threat: SA-01
+        note: The headers that restrict the page are published with it, so they restrict nothing the attacker wants.
+      - stage: command-and-control
+        action: The altered scripts send each key to a host the attacker controls.
+        outcome: proceeds
+        note: The attacker now sets the connect-src policy.
+      - stage: actions-on-objectives
+        action: Pair collected keys with ciphertext read from the store.
+        attack: [T1530]
+        outcome: proceeds
+        threat: SA-06
+        note: Encryption held only while the script was honest. Nothing watches the published site for change.
+
+comparison:
+  title: Compared with the app's own threat model
+  intro: >-
+    The app ships docs/threat-model.md, a STRIDE table of 23 rows written by the agent that built it. This model was
+    written from the code. The rows below are where the two differ or where this one adds something. For the rows
+    not listed, the files they cite were read and the code does what the row says.
+  items:
+    - verdict: Agree
+      theirs: "T06, T08: the server never sees the key, and the served JavaScript is the weak point."
+      mine: >-
+        SA-01 and SA-06. The code matches the claim. This model rates SA-01 as a high risk. Their table has no
+        ratings, so it does not say which rows matter most.
+    - verdict: Agree
+      theirs: "T14 and the section on the one-time read."
+      mine: >-
+        SA-05. The claim marker with a nonce read-back is in store.js as described, and the document is exact about
+        what was verified against which store. Nothing to add.
+    - verdict: Disagree
+      theirs: "T18: a truncated or mistyped link burns the secret. Status: Mitigated."
+      mine: >-
+        SA-12. Truncated, yes. Mistyped, no: the fragment check is a length and alphabet pattern, and the page
+        fetches and deletes the secret before it tries to decrypt.
+    - verdict: Disagree
+      theirs: "T16: the service is used as a file drop. Status: Mitigated."
+      mine: >-
+        SA-17. It cannot host a file or a page, which is what their row tests. It is still an anonymous text store
+        with self-deleting links, and that use is limited by size and rate, not prevented. It is marked accepted here.
+    - verdict: Missed
+      theirs: "T23 covers a compromised CI job. No row covers Netlify's own deploy model."
+      mine: >-
+        SA-03. All deploys share the site-wide store, and the deploy guide recommends a draft deploy without saying
+        that its functions act on production data or that superseded deploys stay reachable.
+    - verdict: Missed
+      theirs: "T06 lists a pinned dependency and a lockfile as mitigations."
+      mine: >-
+        SA-02. True in CI. The deploy itself bundles whatever node_modules holds on the workstation and never
+        reinstalls from the lockfile.
+    - verdict: Adds
+      theirs: "T15: many addresses can fill the cap, and the cap is checked hourly."
+      mine: >-
+        SA-09. Same finding, with the consequence spelled out: nine addresses, one hour, and intake stays closed for
+        up to seven days because nothing purges junk early.
+
+holds_up:
+  - Input handling. Both endpoints accept one exact shape, cap the body by counted bytes and return fixed error bodies. Nothing to add (SA-14).
+  - Output handling. textContent, a strict Content-Security-Policy and a lint rule are three separate barriers to script injection (SA-07).
+  - Honesty about the one-time read. The app's document says which store each property was verified against and what remains conditional (SA-05).
+  - CI. Read-only token, no secrets, pinned actions, no deploy from CI (SA-18).
+
+findings:
+  - id: F-SA-1
+    rank: 6
+    severity: medium
+    title: Draft and superseded deploys run their own function code against the production store
+    repos: [secure-app]
+    threats: [SA-03]
+    evidence:
+      - {repo: secure-app, path: netlify/functions/reveal.mjs, contains: 'getStore({ name: STORE_NAME, consistency: "strong" })'}
+      - {repo: secure-app, path: docs/deploy.md, contains: A draft deploy on a preview URL}
+      - {repo: secure-app, path: docs/deploy.md, contains: site-wide store}
+    known: >-
+      No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security
+      conclusion from it. The app's threat model has no row for it.
+    reasoning: >-
+      Medium. Netlify's Blobs documentation says a getStore namespace is shared across all deploys of a site, and its
+      deploy documentation says every deploy keeps a permalink whose content never changes. So (1) after a security
+      fix to a function, the unfixed function is still reachable at the old permalink and still acts on live data,
+      (2) the rate limit is keyed on address and domain, so each deploy host is likely a fresh budget for the same
+      attacker, and (3) if the owner takes the guide's "deploy from GitHub" alternative with Deploy Previews on, a
+      pull request's function code would run against production data. The data is ciphertext, so the impact is
+      destroyed or burned secrets and a closed intake, not disclosure. Not verified on a deployment: the app is not
+      deployed.
+    suggested_change: >-
+      In netlify/functions/*.mjs choose the store name by deploy context, so only the production context opens
+      "secrets" and every other context opens a scratch store. In docs/operations.md add a step to the vulnerability
+      procedure: delete or lock superseded deploys after a fix. In docs/deploy.md say that Deploy Previews must stay
+      off if the GitHub alternative is used. Extend scripts/live-check.mjs to request the previous deploy's permalink
+      after a production deploy and report whether its functions still answer.
+
+  - id: F-SA-2
+    rank: 9
+    severity: low
+    title: The deploy bundles the workstation's node_modules without reinstalling from the lockfile
+    repos: [secure-app]
+    threats: [SA-02]
+    evidence:
+      - {repo: secure-app, path: scripts/deploy.mjs, contains: working tree committed}
+      - {repo: secure-app, path: docs/deploy.md, contains: netlify deploy --prod}
+    known: >-
+      No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06)
+      without noting that the deploy does not use them.
+    reasoning: >-
+      Low. Exploiting it needs a tampered or stale install on the owner's machine at deploy time, and an attacker
+      with that much access has easier options. It is listed because it is a real difference between what is audited
+      (the lockfile, in CI) and what is shipped (whatever is installed locally), and the fix is one line.
+    suggested_change: >-
+      In scripts/deploy.mjs run `npm ci --ignore-scripts` before `node demo.mjs`, or refuse to deploy unless
+      `npm ls --all` exits clean against the lockfile. Better, deploy from a fresh clone of a commit that CI passed
+      and record that commit in the deploy message, which the script already does.
+
+  - id: F-SA-3
+    rank: 11
+    severity: low
+    title: A link whose key has one wrong character deletes the secret before the error is seen
+    repos: [secure-app]
+    threats: [SA-12]
+    evidence:
+      - {repo: secure-app, path: public/js/limits.js, contains: FRAGMENT_PATTERN}
+      - {repo: secure-app, path: public/js/reveal-page.js, contains: It has been deleted from the server}
+      - {repo: secure-app, path: docs/threat-model.md, contains: T18}
+    known: >-
+      Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's
+      threat model marks "a truncated or mistyped link burns the secret" as Mitigated.
+    reasoning: >-
+      Low. Links are copied, so damage that keeps the length is rare, and the loss is one secret that the sender can
+      send again. It is listed because the app's own document claims more than the code does.
+    suggested_change: >-
+      Append a short checksum of the id and key to the fragment (for example the first 4 base64url characters of
+      SHA-256 over both) and verify it in parseFragment before any request. Then change T18 in docs/threat-model.md
+      to say what is and is not caught.
+
+  - id: F-SA-4
+    rank: 12
+    severity: low
+    title: Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early
+    repos: [secure-app]
+    threats: [SA-09]
+    evidence:
+      - {repo: secure-app, path: src/server/store.js, contains: "maxStoredSecrets: 5000"}
+      - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
+      - {repo: secure-app, path: docs/operations.md, contains: Taking it down fast}
+    known: >-
+      Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does
+      not say how long intake then stays closed or that the operator has no purge.
+    reasoning: >-
+      Low. No secret is exposed and the service is a demonstration. But the cost to the attacker is one hour from
+      nine addresses, the outage lasts as long as the longest lifetime, and it can be repeated.
+    suggested_change: >-
+      Add an owner command that deletes unread secrets by expiry range (ids start with their expiry time, so the
+      sweep can already tell them apart) and document it under "Taking it down fast". Consider refusing the seven-day
+      lifetime once the store is more than half full.

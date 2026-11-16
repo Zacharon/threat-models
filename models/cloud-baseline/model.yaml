@@ -1,0 +1,643 @@
+id: cloud-baseline
+title: A private S3 bucket, its reader role and the Terraform change path
+repo: cloud-baseline
+summary: >-
+  A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security
+  settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they
+  would exist once applied, and the path a change takes from a pull request to an apply.
+deployment_note: >-
+  Nothing has been applied to AWS and no account exists for this work. The AWS half of this model describes what
+  the Terraform would create. The deploy path is a document in the repository, not a workflow.
+scope:
+  - The two buckets, their policies and the reader role, as defined in modules/secure-bucket.
+  - The CI gate that scans the Terraform, and what it downloads.
+  - The deploy procedure described in docs/deploy-with-oidc.md.
+out_of_scope:
+  - Account-wide controls such as SCPs, CloudTrail, GuardDuty and the account-level public access block. The repository says it leaves them out.
+  - Whatever a consumer stores in the bucket and how they classify it.
+not_covered:
+  - Any behaviour of AWS. No policy here has been evaluated by IAM or S3.
+  - The other identities in a real account. They are the main risk to the bucket and cannot be listed for an account that does not exist.
+  - Terraform state in practice. The repository has no backend, because it never applies.
+
+assets:
+  - {id: A1, name: Objects in the data bucket, why: The data the module exists to keep private.}
+  - {id: A2, name: "Bucket configuration: policy, public access block, versioning, lifecycle, logging, encryption", why: It is the control set. Changing it changes who can read and what can be recovered.}
+  - {id: A3, name: Access logs, why: The only record of who read what.}
+  - {id: A4, name: The reader role and its trust policy, why: It decides who gets read access.}
+  - {id: A5, name: The Terraform code and the gate, why: They define all of the above.}
+  - {id: A6, name: The deploy role and Terraform state, why: "Whoever holds them can rewrite the bucket, the role and the record of both."}
+
+boundaries:
+  - {id: Z1, name: Internet, trust: Nobody}
+  - {id: Z2, name: Identities in the AWS account that the module does not create, trust: The account's administrators}
+  - {id: Z3, name: AWS IAM and STS, trust: AWS and the account's administrators}
+  - {id: Z4, name: "AWS S3: the two buckets", trust: AWS and whoever can change bucket configuration}
+  - {id: Z5, name: "GitHub: repository and CI runner, no cloud credentials", trust: The maintainer and GitHub}
+  - {id: Z6, name: "Deploy path, documented only", trust: The maintainer and whoever approves a deployment}
+  - {id: Z7, name: "Upstream: provider registry, scanner releases, rule bundle", trust: Third parties}
+
+elements:
+  - {id: X1, name: Anonymous client, type: external, boundary: Z1}
+  - {id: X2, name: Named reader principal, type: external, boundary: Z2}
+  - {id: X3, name: Any other identity in the account, type: external, boundary: Z2}
+  - {id: P1, name: STS and the reader role, type: process, boundary: Z3}
+  - {id: D1, name: Data bucket, type: store, boundary: Z4}
+  - {id: P2, name: S3 log delivery, type: process, boundary: Z4}
+  - {id: D2, name: Access-log bucket, type: store, boundary: Z4}
+  - {id: X4, name: Contributor, type: external, boundary: Z5}
+  - {id: D3, name: "Terraform code: module, examples, policy rules", type: store, boundary: Z5}
+  - {id: P3, name: "CI gate: fmt, validate, TFLint, terraform test, Trivy, Checkov", type: process, boundary: Z5}
+  - {id: X5, name: Upstream publishers, type: external, boundary: Z7}
+  - {id: P4, name: "Deploy job: plan and apply", type: process, boundary: Z6}
+  - {id: D4, name: Terraform state, type: store, boundary: Z6}
+
+flows:
+  - {id: F1, from: X1, to: D1, label: unauthenticated request}
+  - {id: F2, from: X2, to: P1, label: sts AssumeRole}
+  - {id: F3, from: P1, to: D1, label: list and read with temporary credentials}
+  - {id: F4, from: X3, to: D1, label: any S3 call their own policies allow}
+  - {id: F5, from: D1, to: P2, label: access records}
+  - {id: F6, from: P2, to: D2, label: log objects}
+  - {id: F7, from: X3, to: D2, label: read or delete logs}
+  - {id: F8, from: X4, to: D3, label: pull request}
+  - {id: F9, from: D3, to: P3, label: HCL and an offline plan}
+  - {id: F10, from: X5, to: P3, label: "provider, tools, rule bundle"}
+  - {id: F11, from: D3, to: P4, label: merged code}
+  - {id: F12, from: P4, to: D1, label: "apply: bucket configuration"}
+  - {id: F13, from: P4, to: P1, label: "apply: role, policy, trust"}
+  - {id: F14, from: P4, to: D4, label: state}
+
+attack:
+  T1530:
+    name: Data from Cloud Storage
+    why: The asset is objects in S3, and reading them is the attacker's goal.
+  T1619:
+    name: Cloud Storage Object Discovery
+    why: Listing the bucket is the first call an attacker with credentials makes, and the bucket policy does not limit who may list.
+  T1078.004:
+    name: Cloud Accounts
+    why: Every realistic path to the bucket starts with credentials for an identity in the account, or for one the role trusts.
+  T1548.005:
+    name: Temporary Elevated Cloud Access
+    why: The reader role is entered with AssumeRole, so a compromised trusted principal gains its access for a session.
+  T1098.003:
+    name: Additional Cloud Roles
+    why: The deploy role has to manage an IAM role and policy, which is the access an attacker uses to grant themselves more.
+  T1685.002:
+    name: Disable or Modify Cloud Log
+    why: Access logging is a bucket setting that one API call turns off.
+  T1070:
+    name: Indicator Removal
+    why: The logs are ordinary objects in a bucket and can be deleted.
+  T1485:
+    name: Data Destruction
+    why: Deleting object versions destroys the data, and versioning only helps while the old versions survive.
+  T1485.001:
+    name: Lifecycle-Triggered Deletion
+    why: A lifecycle rule that expires everything deletes the bucket's contents without a single delete call from the attacker.
+  T1486:
+    name: Data Encrypted for Impact
+    why: Objects can be rewritten encrypted with a key only the attacker holds, using S3's own customer-provided-key option.
+  T1490:
+    name: Inhibit System Recovery
+    why: Suspending versioning, or expiring noncurrent versions early, removes the only recovery path the module provides.
+  T1040:
+    name: Network Sniffing
+    why: A request sent over plain HTTP exposes object data and signed headers to the network.
+  T1677:
+    name: Poisoned Pipeline Execution
+    why: Infrastructure is changed by pull request, and the gate that judges it runs from the same pull request.
+  T1195.001:
+    name: Compromise Software Dependencies and Development Tools
+    why: The gate runs Terraform, a provider and three scanners that are downloaded at run time.
+  T1593.003:
+    name: Code Repositories
+    why: The module and its gate are public, so an attacker knows exactly which checks a change must pass.
+
+threats:
+  - id: CB-01
+    title: The bucket or an object is made public by an ACL or a policy
+    element: D1
+    stride: I
+    attack: [T1530]
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      Four settings each have to be undone first, and they are not inputs. A caller of the module cannot do it, and
+      a pull request that tries is caught by three scanners.
+    status: mitigated
+    mitigations:
+      - control: All four public access block settings are on, for both buckets, and are not variables.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: restrict_public_buckets = true}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: public_access_is_fully_blocked, label: terraform test}
+      - control: ACLs are disabled, so access is decided by policies only.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: BucketOwnerEnforced}
+      - control: A custom Checkov rule requires the public access block, and the gate must fail on an example that lacks it.
+        evidence:
+          - {repo: cloud-baseline, path: policy/checkov/CB_1_public_access_block.yaml}
+          - {repo: cloud-baseline, path: tests/test_negative_control.py, contains: test_scanner_fails_on_insecure_example, label: test}
+    residual: An identity in the account that may call PutPublicAccessBlock can switch it off after the apply. See CB-05.
+
+  - id: CB-02
+    title: A request over plain HTTP or an old TLS version is read or altered on the network
+    element: F3
+    stride: I
+    attack: [T1040]
+    likelihood: 1
+    impact: 2
+    rationale: Both bucket policies refuse such requests outright, and a custom rule checks the statement that does it.
+    status: mitigated
+    mitigations:
+      - control: Both bucket policies deny every S3 action when the request is not over TLS or uses TLS older than 1.2.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyOutdatedTls}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: non_tls_requests_are_denied, label: terraform test}
+      - control: A custom Checkov rule reads every bucket policy for the TLS deny, because the built-in check does not look at private buckets.
+        evidence:
+          - {repo: cloud-baseline, path: policy/checkov/cb_4_tls_only_bucket_policy.py, contains: aws:SecureTransport}
+          - {repo: cloud-baseline, path: tests/test_custom_tls_rule.py, contains: test_fails_when_the_deny_is_missing_or_too_narrow, label: test}
+
+  - id: CB-03
+    title: Someone who should not read the bucket assumes the reader role
+    element: P1
+    stride: E
+    attack: [T1078.004, T1548.005]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      Stolen credentials for a trusted principal are a common way in, and the role reads every object. The module
+      narrows who can be trusted but puts no condition on how they assume the role.
+    status: partial
+    mitigations:
+      - control: Wildcard and account-root principals are rejected at plan time, and at least one named role or user is required.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/variables.tf, contains: An account-root ARN trusts every identity}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_account_root_reader_principal, label: terraform test}
+      - control: The role can list one bucket and read its objects, nothing else, and a session lasts an hour.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: max_session_duration = 3600}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: reader_policy_is_least_privilege, label: terraform test}
+    residual: >-
+      The trust policy has no conditions. An IAM user is accepted with no requirement for MFA, a principal in any
+      other account is accepted with no external id and no opt-in, and the session name is whatever the caller
+      chooses, so the access log cannot tell two people behind one trusted role apart.
+    finding: F-CB-5
+
+  - id: CB-04
+    title: Any other identity in the account with S3 permissions reads or writes the bucket
+    element: D1
+    stride: I
+    attack: [T1530, T1619]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      Within one account, an identity policy alone grants access to a bucket whose policy does not deny it. Broad S3
+      grants on roles and users are common. The module's reader role is the intended door, not the only one.
+    status: gap
+    gap: >-
+      Both bucket policies only deny by transport. A test asserts that the data bucket's policy grants nothing, but
+      nothing denies principals other than the reader role and the role that deploys.
+    finding: F-CB-2
+
+  - id: CB-05
+    title: An identity in the account weakens the bucket's own controls after the apply
+    element: D1
+    stride: T
+    attack: [T1685.002, T1490]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      Every control on the bucket is a setting that one API call changes. The same broad S3 grant that makes CB-04
+      possible also allows this, and once the policy or the public access block is gone the other rows stop holding.
+    status: gap
+    gap: >-
+      Nothing in the bucket policy stops another principal from deleting the policy, turning off the public access
+      block, suspending versioning or removing logging, and nothing compares the live bucket with the code after the
+      apply.
+    finding: F-CB-1
+
+  - id: CB-06
+    title: Objects are destroyed or made unreadable
+    element: D1
+    stride: D
+    attack: [T1485, T1485.001, T1486, T1490]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      Destroying cloud storage for ransom is an established attack and needs only write access. Versioning gives a
+      recovery window, but the attacker can close it with the same access.
+    status: partial
+    mitigations:
+      - control: Versioning is on, so an overwrite or a delete leaves the previous version in place for 90 days by default.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: versioning_is_enabled, label: terraform test}
+          - {repo: cloud-baseline, path: modules/secure-bucket/variables.tf, contains: noncurrent_version_expiration_days}
+      - control: Terraform cannot empty and delete the buckets.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: buckets_cannot_be_force_destroyed, label: terraform test}
+    residual: >-
+      Nothing denies deleting a specific version, replacing the lifecycle rule with one that expires everything, or
+      uploading objects encrypted with a customer-provided key. There is no object lock, no MFA delete and no
+      replication. The repository lists the last three as out of scope.
+    finding: F-CB-1
+
+  - id: CB-07
+    title: Access logs are deleted or logging is switched off, so reads cannot be reconstructed
+    element: D2
+    stride: R
+    attack: [T1685.002, T1070]
+    likelihood: 2
+    impact: 2
+    rationale: >-
+      Removing the evidence is the usual step after reading data, and the logs are ordinary objects. Losing them
+      does not expose anything further, but it removes the only record.
+    status: partial
+    mitigations:
+      - control: Logs go to a separate bucket that has its own public access block, versioning and TLS-only policy.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: access_logs_go_to_the_separate_log_bucket, label: terraform test}
+      - control: Logs are kept for at least 30 days, 365 by default.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_log_retention_under_30_days, label: terraform test}
+    residual: >-
+      Any identity that can delete objects in the log bucket, or call PutBucketLogging on the data bucket, removes
+      the record. AWS documents server access logging as best effort, so the record has holes even when nobody
+      tampers with it, and there are no CloudTrail data events behind it.
+    finding: F-CB-1
+
+  - id: CB-08
+    title: Another bucket or account writes forged records into the log bucket
+    element: D2
+    stride: T
+    likelihood: 1
+    impact: 1
+    rationale: The one statement that allows writes is limited to the log service acting for this bucket in this account.
+    status: mitigated
+    mitigations:
+      - control: Log delivery is allowed only for this data bucket and this account, under one prefix.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: aws:SourceAccount}
+
+  - id: CB-09
+    title: A pull request weakens the module, or silences the scanner that would object
+    element: D3
+    stride: T
+    attack: [T1677]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      The gate is thorough about the Terraform, but it is defined in the same pull request, and nothing in the
+      repository makes its result required before a merge.
+    status: partial
+    mitigations:
+      - control: The module's security properties are asserted by terraform test, and a test proves that weakening the module makes them fail.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_layers_fail_when_broken.py, contains: test_terraform_test_catches_a_weakened_module, label: test}
+      - control: Trivy fails on any severity, Checkov runs on the HCL and on the plan with four custom rules, and the gate must fail on a deliberately insecure example.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_negative_control.py, contains: test_custom_rule_fails_on_insecure_example, label: test}
+          - {repo: cloud-baseline, path: tests/test_suppressions.py, contains: test_trivy_fails_on_every_severity, label: test}
+      - control: There is no global skip list, and every inline suppression must carry a reason and appear in an inventory.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_suppressions.py, contains: test_checkov_config_has_no_global_skip_list, label: test}
+          - {repo: cloud-baseline, path: tests/test_suppressions.py, contains: test_a_suppression_without_a_reason_fails_the_verdict, label: test}
+    residual: >-
+      A suppression needs a reason, not a true one, and the tests that enforce all of this are in the pull request
+      too. The repository has no branch ruleset, so a red gate does not block a merge.
+    finding: F-CB-4
+
+  - id: CB-10
+    title: A compromised Terraform provider, scanner or rule bundle runs in CI
+    element: F10
+    stride: T
+    attack: [T1195.001]
+    likelihood: 1
+    impact: 2
+    rationale: Everything downloaded is pinned by hash or digest, and the job has no cloud credential to steal.
+    status: mitigated
+    mitigations:
+      - control: Terraform, TFLint, Trivy and actionlint are pinned by version and SHA-256, and Trivy's rule bundle by digest.
+        evidence:
+          - {repo: cloud-baseline, path: ci/install-tools.sh, contains: sha256sum --check --strict}
+          - {repo: cloud-baseline, path: trivy.yaml, contains: "trivy-checks:2@sha256:"}
+      - control: The provider is pinned by a committed lock file, and Python packages are installed with hash checking.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_secure_gate.py, contains: test_lock_file_is_honoured, label: test}
+      - control: The workflow holds no cloud credential and never applies, so a compromised tool reaches nothing.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_workflow.py, contains: test_workflow_holds_no_cloud_credentials_and_never_applies, label: test}
+
+  - id: CB-11
+    title: The deploy role is assumed by a run that is not the reviewed workflow on main
+    element: P4
+    stride: E
+    attack: [T1078.004, T1677]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      The documented trust policy names the repository and the environment, and GitHub's token subject leaves the
+      branch out when a job uses an environment. Anyone who can push a branch can offer an edited deploy workflow for
+      approval, and an approver sees a familiar name.
+    status: partial
+    mitigations:
+      - control: The documented role trusts GitHub's OIDC provider for one repository and one environment, with no stored key, and the environment requires a reviewer.
+        evidence:
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "environment:production"}
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: Required reviewers on this environment approve the run}
+      - control: The document is kept out of .github/workflows so it cannot run, and a test checks that.
+        evidence:
+          - {repo: cloud-baseline, path: tests/test_workflow.py, contains: test_oidc_deploy_example_is_documentation_only, label: test}
+    residual: >-
+      The document does not restrict the environment to the main branch. The example is started by hand and runs
+      the workflow file from whichever branch is chosen, including one that drops the gate step.
+    finding: F-CB-3
+
+  - id: CB-12
+    title: Through the deploy role, a change to the Terraform grants the reader role more than read access
+    element: P1
+    stride: E
+    attack: [T1098.003]
+    likelihood: 1
+    impact: 3
+    rationale: >-
+      It needs a merged change or the deploy role itself. The deploy role must be able to edit one role and one
+      policy, and without a ceiling that is enough to mint any permission in the account.
+    status: partial
+    mitigations:
+      - control: The reader policy is asserted to be exactly list and read, and the plan scan evaluates IAM checks that the HCL scan cannot.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: reader_policy_is_least_privilege, label: terraform test}
+          - {repo: cloud-baseline, path: tests/test_readme.py, contains: test_plan_scan_evaluates_iam_checks_the_hcl_scan_does_not, label: test}
+      - control: The deploy document tells the reader to scope the deploy role to the two buckets, one role and one policy.
+        evidence:
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: Not `AdministratorAccess`}
+    residual: >-
+      The role the module creates has no permissions boundary, and the document does not ask for one. The checks
+      above judge the code before the merge. Nothing limits what the deploy role can write into the policy
+      afterwards.
+    finding: F-CB-3
+
+  - id: CB-13
+    title: The plan that is applied is not the plan that was scanned
+    element: P4
+    stride: T
+    likelihood: 1
+    impact: 2
+    rationale: >-
+      The inputs that differ between the two plans cannot switch a control off, because the controls are not inputs.
+      What goes unscanned is who is named as a reader.
+    status: partial
+    mitigations:
+      - control: No security setting is a variable, and input validation runs on every plan whatever the variable file.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: None of the security settings below is a variable}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_wildcard_reader_principal, label: terraform test}
+    residual: >-
+      The gate scans a plan made from offline.tfvars without credentials. The documented deploy applies a plan made
+      from production.tfvars that no scanner reads. A comment in the document admits it.
+    finding: F-CB-3
+
+  - id: CB-14
+    title: Terraform state is read or altered
+    element: D4
+    stride: T
+    likelihood: 1
+    impact: 2
+    rationale: >-
+      This module's state holds names and policies, not keys or passwords. Altered state could make an apply replace
+      or abandon resources.
+    status: partial
+    mitigations:
+      - control: State and plan files are git-ignored, so a local apply cannot commit them by accident.
+        evidence:
+          - {repo: cloud-baseline, path: .gitignore, contains: "*.tfstate"}
+    residual: >-
+      There is no backend, so a first apply would write state to a local file with no locking and no encryption. The
+      example says so in a comment and the deploy document lists a remote backend as a setup step.
+
+  - id: CB-15
+    title: Data at rest is readable by anyone who obtains the stored bytes
+    element: D1
+    stride: I
+    likelihood: 1
+    impact: 2
+    rationale: Default encryption covers the storage layer. It does not separate anyone who already has read permission.
+    status: accepted
+    accepted_because: >-
+      SSE-S3 is the default because a customer-managed key has a monthly cost, and the reason is written next to the
+      suppressed check. With SSE-S3, s3:GetObject is the only permission a reader needs. Setting kms_key_arn adds a
+      second one.
+    mitigations:
+      - control: Both buckets have default encryption, and the data bucket switches to SSE-KMS when a key is given.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: kms_key_switches_data_bucket_to_sse_kms, label: terraform test}
+
+kill_chains:
+  - id: KC-CB-1
+    title: Stolen credentials of an over-privileged identity in the account
+    summary: >-
+      The realistic attack on a private bucket does not come from the internet. It comes from inside the account,
+      and it passes every control in the module because those controls are about public access and transport.
+    steps:
+      - stage: reconnaissance
+        action: With stolen keys for some role in the account, list buckets and their contents.
+        attack: [T1619]
+        outcome: proceeds
+        threat: CB-04
+        note: The bucket policy does not limit who may list.
+      - stage: weaponization
+        action: Nothing to build. The AWS CLI is the tool.
+        outcome: not-applicable
+      - stage: delivery
+        action: The credentials themselves were obtained elsewhere, for example from a developer laptop or a CI secret.
+        attack: [T1078.004]
+        outcome: proceeds
+        note: Outside the module.
+      - stage: exploitation
+        action: Read objects over TLS with the stolen identity's own S3 permissions.
+        attack: [T1530]
+        outcome: proceeds
+        threat: CB-04
+        note: The public access block, the TLS deny and the reader role are all beside the point.
+      - stage: installation
+        action: Switch off access logging and delete the bucket policy so later access is quieter.
+        attack: [T1685.002]
+        outcome: proceeds
+        threat: CB-05
+        note: Nothing denies configuration changes.
+      - stage: command-and-control
+        action: No channel is needed. The AWS API is the channel.
+        outcome: not-applicable
+      - stage: actions-on-objectives
+        action: Copy the data out, then add a lifecycle rule that expires every object and every old version.
+        attack: [T1485.001]
+        outcome: narrowed
+        threat: CB-06
+        control: Versioning leaves old versions in place until the new rule removes them, which gives a short window to notice and restore.
+
+  - id: KC-CB-2
+    title: A pull request tries to make the bucket public
+    summary: >-
+      The attack the gate was built for. An outsider proposes a change that removes the public access block and adds
+      a public statement, with suppression comments to quiet the scanners.
+    steps:
+      - stage: reconnaissance
+        action: Read the module and the gate configuration to see which checks a change must pass.
+        attack: [T1593.003]
+        outcome: proceeds
+        note: Public by design.
+      - stage: weaponization
+        action: Write a change that drops the public access block and adds an Allow for everyone, with inline skip comments and plausible reasons.
+        outcome: proceeds
+      - stage: delivery
+        action: Open a pull request.
+        attack: [T1677]
+        outcome: proceeds
+      - stage: exploitation
+        action: CI runs the gate on the change.
+        outcome: stopped
+        threat: CB-09
+        control: terraform test fails on the missing block, Trivy fails on any severity, and a Checkov-honoured skip that is not in the inventory fails the verdict.
+      - stage: installation
+        action: Get the change merged.
+        outcome: not-reached
+        note: Only if a maintainer merges over a red check. No ruleset prevents that (F-CB-4).
+      - stage: command-and-control
+        action: No channel is needed.
+        outcome: not-applicable
+      - stage: actions-on-objectives
+        action: Wait for an apply and read the bucket anonymously.
+        outcome: not-reached
+        note: There is no apply job. A person would have to run one.
+
+holds_up:
+  - Public exposure. Four fixed settings, no ACLs, three scanners and a negative control stand between a change and a public bucket (CB-01, KC-CB-2).
+  - Transport. The TLS deny is on both buckets and checked by a custom rule written because the built-in one misses private buckets (CB-02).
+  - CI supply chain. Every download is pinned by hash or digest and the job holds no cloud credential (CB-10).
+  - Input validation. A caller cannot pass a wildcard or account-root principal, and no security setting is an input at all (CB-03, CB-13).
+
+findings:
+  - id: F-CB-1
+    rank: 4
+    severity: medium
+    title: The bucket policies do not protect the bucket's own configuration, its old versions or its logs
+    repos: [cloud-baseline]
+    threats: [CB-05, CB-06, CB-07]
+    evidence:
+      - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyInsecureTransport}
+      - {repo: cloud-baseline, path: README.md, contains: no object lock}
+    known: >-
+      Partly. The README lists object lock, replication, CloudTrail and drift detection as not included. It does not
+      say that any identity in the account with S3 permissions can remove the controls the module does include.
+    reasoning: >-
+      Medium. Each control the module sets is undone by one API call from any identity whose own policy allows it:
+      DeleteBucketPolicy, PutPublicAccessBlock, PutBucketVersioning, PutBucketLogging, PutLifecycleConfiguration.
+      Deleting old versions or expiring them by lifecycle rule defeats versioning, and deleting log objects defeats
+      logging. It is not high because it needs credentials inside the account, and the module's scope is one bucket,
+      not the account. Not tested: nothing has been applied.
+    suggested_change: >-
+      Add an optional list variable of administrator role ARNs and, when it is set, two Deny statements on each
+      bucket for every principal whose aws:PrincipalArn is not in it: one for the configuration actions
+      (s3:PutBucketPolicy, s3:DeleteBucketPolicy, s3:PutBucketPublicAccessBlock, s3:PutBucketVersioning,
+      s3:PutBucketLogging, s3:PutLifecycleConfiguration, s3:PutEncryptionConfiguration,
+      s3:PutBucketOwnershipControls), and one for s3:DeleteObjectVersion. On the log bucket also deny
+      s3:DeleteObject. Deny s3:PutObject when a customer-provided encryption algorithm header is present. Assert
+      each in security_properties.tftest.hcl and add a matching failure to examples/insecure. Check each condition
+      key against the S3 documentation before relying on it, because none of this has been evaluated by AWS.
+
+  - id: F-CB-2
+    rank: 5
+    severity: medium
+    title: The data bucket's policy restricts transport, not who may read
+    repos: [cloud-baseline]
+    threats: [CB-04]
+    evidence:
+      - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: data_bucket_policy_grants_nothing}
+      - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: sts:AssumeRole}
+    known: >-
+      No. The README describes the reader role as least privilege, which is true of the role. It does not say that
+      the role is not the only way to the data.
+    reasoning: >-
+      Medium. In one AWS account, an identity policy that allows S3 actions is enough to use a bucket whose policy
+      does not deny it. The module builds a narrow reader role and then leaves the bucket open to every other
+      identity with a broad S3 grant, which is a common thing for a role to have. It needs credentials in the
+      account, so it is not high.
+    suggested_change: >-
+      Add an optional Deny on s3:GetObject, s3:ListBucket, s3:PutObject and s3:DeleteObject for every principal
+      whose aws:PrincipalArn is not the reader role, a named writer role, or one of the administrator roles from
+      F-CB-1. Keep it off by default and document the lock-out risk, because a wrong list here makes the bucket
+      unreadable by everyone. State in the README that without it the bucket is as private as the account's least
+      careful S3 grant.
+
+  - id: F-CB-3
+    rank: 7
+    severity: medium
+    title: The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits
+    repos: [cloud-baseline]
+    threats: [CB-11, CB-12, CB-13]
+    evidence:
+      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "repo:<owner>/cloud-baseline:environment:production"}
+      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: A real pipeline would scan deploy.tfplan}
+      - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: 'resource "aws_iam_role" "reader"'}
+    known: >-
+      Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The
+      branch restriction and the permissions boundary are not mentioned.
+    reasoning: >-
+      Medium. It is a document, so nothing is exposed today. It is the pattern a reader would copy, and it has three
+      holes. GitHub's documentation says the token subject carries the environment and not the branch when a job
+      uses an environment, so the trust policy shown accepts a run of an edited workflow from any branch once a
+      reviewer approves it. The plan that is applied comes from a variable file the gate never sees. And a deploy
+      role that may edit one IAM role and one policy can write any permission into them.
+    suggested_change: >-
+      In docs/deploy-with-oidc.md: add "limit the production environment to the main branch" to the setup steps and
+      say why. Scan deploy.tfplan with the same Checkov command before the apply step, instead of leaving it as a
+      comment. Require a permissions boundary on the reader role in the deploy role's policy (a condition on
+      iam:PermissionsBoundary for the role actions) and add a permissions_boundary_arn variable to the module so the
+      role is created with it.
+
+  - id: F-CB-4
+    rank: 8
+    severity: medium
+    title: Two of the three repositories have a CI gate and nothing that makes it block a merge
+    repos: [cloud-baseline, secure-app]
+    threats: [CB-09]
+    evidence:
+      - {repo: cloud-baseline, path: .github/workflows/ci.yml, contains: "name: Offline checks and policy gate"}
+      - {repo: secure-app, path: .github/workflows/ci.yml, contains: "name: ci"}
+      - {repo: secure-pipeline, path: .github/rulesets/main.json}
+    known: >-
+      No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains
+      why a gate without it is advice.
+    reasoning: >-
+      Medium. In cloud-baseline and secure-app a failing check is a red mark on a pull request that can still be
+      merged, and a direct push to main skips the check entirely. secure-pipeline already solved this, so the gap is
+      one of consistency across the portfolio. It is not high because both repositories have one maintainer and
+      neither deploys from CI.
+    suggested_change: >-
+      Copy secure-pipeline's .github/rulesets/main.json into both repositories with their own job names as the
+      required checks ("Offline checks and policy gate" for cloud-baseline, "verify" for secure-app), and note in
+      each README that it is committed and not yet applied. For secure-app this matters most if the owner ever
+      switches to deploying from GitHub.
+
+  - id: F-CB-5
+    rank: 10
+    severity: low
+    title: The reader role's trust policy has no conditions
+    repos: [cloud-baseline]
+    threats: [CB-03]
+    evidence:
+      - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: "Principal = { AWS = var.reader_principal_arns }"}
+      - {repo: cloud-baseline, path: modules/secure-bucket/variables.tf, contains: (role|user)}
+    known: No. The variable description and the tests cover wildcards and account roots only.
+    reasoning: >-
+      Low. The principals are named, which is the control that matters most, and a careful caller passes only roles. What
+      is missing is defence in depth for the cases the validation allows: an IAM user with long-lived keys and no
+      MFA, a role in someone else's account, and several people sharing one trusted role.
+    suggested_change: >-
+      Reject principals whose account id differs from var.account_id unless a new allow_cross_account variable is
+      true, and require an external id condition in that case. Add an optional require_mfa variable that adds an
+      aws:MultiFactorAuthPresent condition, for use when a user is trusted. Consider a condition on
+      sts:RoleSessionName or sts:SourceIdentity so the access log names a person.

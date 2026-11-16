@@ -1,0 +1,472 @@
+# threat-models
+
+Threat models of real systems, kept as data and checked by a script.
+
+Each model here is of a repository whose code you can read: a one-time secret
+sharing app, a GitHub Actions security gate, and a Terraform module for a
+private S3 bucket. Every mitigation in a model points at the file or test that
+implements it, at a recorded commit, or the row says plainly that there is no
+control. `python demo.py` fails if a pointer does not resolve, if a MITRE
+ATT&CK id is not in the pinned ATT&CK release, or if the Markdown you are
+reading no longer matches the data.
+
+The models found things. [FINDINGS.md](FINDINGS.md) lists the gaps, most
+serious first, each with a suggested change.
+
+**Who wrote this.** An AI agent (Claude) wrote the models, the code and this
+README in one run, under the direction of the repository owner, Zachary Hatch.
+The owner has not yet reviewed it: see [DIRECTION.md](DIRECTION.md), section 3.
+Nothing here is real customer data, and the validator's test fixtures are
+synthetic.
+
+**What has and has not been run.** Everything below was run on a Windows
+laptop. This repository has not been pushed, so its workflow is
+**not yet run on GitHub**. The modelled repositories were not published when
+this was written, so evidence paths are printed as text, not links (see
+[sources.yaml](sources.yaml)).
+
+## The numbers
+
+<!-- BEGIN GENERATED: numbers -->
+| Model | Threats | Mitigated | Partly | Gap | Accepted | High risk | ATT&CK techniques | Kill chains | Evidence pointers | Findings |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [cloud-baseline](models/cloud-baseline/README.md) | 15 | 4 | 8 | 2 | 1 | 6 | 15 | 2 | 50 | 5 |
+| [secure-app](models/secure-app/README.md) | 18 | 8 | 8 | 1 | 1 | 3 | 16 | 2 | 59 | 4 |
+| [secure-pipeline](models/secure-pipeline/README.md) | 13 | 4 | 6 | 2 | 1 | 4 | 9 | 2 | 45 | 4 |
+| **All** | 46 | 16 | 22 | 5 | 3 | 13 | 30 distinct | 6 | 154 | 13 |
+
+ATT&CK version: Enterprise 20.1, 867 technique and sub-technique ids in the committed snapshot.
+
+Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 154 of 154 resolved, 0 failed, 0 skipped.
+<!-- END GENERATED: numbers -->
+
+These lines are written by `python demo.py` from the YAML. The count of
+resolved pointers comes from the last run that had the modelled repositories
+on disk.
+
+## How it works
+
+```mermaid
+flowchart LR
+  Y[("models/*/model.yaml<br/>threats, STRIDE, ATT&CK ids,<br/>mitigations, evidence pointers")]
+  S[("sources.yaml<br/>one commit id per<br/>modelled repository")]
+  A[("data/attack<br/>ATT&CK technique snapshot,<br/>version and SHA-256 recorded")]
+  R[("the modelled repositories<br/>read with git show at the<br/>pinned commit")]
+  V(["python demo.py"])
+  M["models/*/README.md<br/>FINDINGS.md<br/>blocks in this README"]
+  P["reports/validation.json<br/>reports/validation.md"]
+  X{{"Mermaid parser in Node<br/>tools/mermaid-check"}}
+  Y --> V
+  S --> V
+  A --> V
+  R -.->|"skipped with a message<br/>when not on disk"| V
+  V -->|"generates"| M
+  V -->|"writes"| P
+  M -->|"every diagram"| X
+```
+
+The YAML is the source of truth. The Markdown is output. `python demo.py
+--check` writes nothing and fails if the two differ, which is what CI runs.
+
+## How to read a model
+
+Each model is one generated page under `models/`. Top to bottom:
+
+1. **Scope and assets.** What is being protected, and what was left out.
+2. **Data-flow diagram.** Boxes are external entities, rounded boxes are
+   processes, cylinders are data stores. Each outlined group is a trust zone.
+   An arrow that leaves a group crosses a trust boundary, and that is where
+   to look first.
+3. **STRIDE grid.** One row per element, one column per STRIDE category. It
+   shows which questions have a threat row and which were asked and came up
+   empty.
+4. **Threat table.** One row per threat. The "Mitigation and evidence" cell
+   names each control and the file or test that implements it, or says
+   **Gap**. The status is one of four:
+
+   | Status | Meaning | What the validator requires |
+   |---|---|---|
+   | Mitigated | A control exists and nothing material remains | At least one mitigation, each with an evidence pointer |
+   | Partly mitigated | A control exists and something remains | The same, plus text saying what remains |
+   | Gap | No control exists | No mitigation listed, text saying what is missing, and a finding that proposes a change |
+   | Accepted | No control, or a limited one, on purpose | The reason |
+
+5. **ATT&CK mapping.** The adversary techniques that apply, and why.
+6. **Kill chains.** One or two attacks walked end to end. Green is where the
+   chain breaks. Red is a stage where nothing acts.
+7. **Findings, and where the system holds up.** Both matter. A model that
+   finds a weakness in every corner is as suspect as one that finds none.
+
+## The models
+
+<!-- BEGIN GENERATED: index -->
+### [A private S3 bucket, its reader role and the Terraform change path](models/cloud-baseline/README.md)
+
+A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
+
+15 threats (4 mitigated, 8 partly mitigated, 2 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `cloud-baseline` commit `3c838448b6ce`.
+
+```mermaid
+flowchart LR
+  subgraph Z1["Z1 Internet"]
+    X1["X1 Anonymous client"]
+  end
+  subgraph Z2["Z2 Identities in the AWS account that<br/>the module does not create"]
+    X2["X2 Named reader<br/>principal"]
+    X3["X3 Any other identity in<br/>the account"]
+  end
+  subgraph Z3["Z3 AWS IAM and STS"]
+    P1(["P1 STS and the reader<br/>role"])
+  end
+  subgraph Z4["Z4 AWS S3: the two buckets"]
+    D1[("D1 Data bucket")]
+    P2(["P2 S3 log delivery"])
+    D2[("D2 Access-log bucket")]
+  end
+  subgraph Z5["Z5 GitHub: repository and CI runner, no<br/>cloud credentials"]
+    X4["X4 Contributor"]
+    D3[("D3 Terraform code:<br/>module, examples, policy<br/>rules")]
+    P3(["P3 CI gate: fmt,<br/>validate, TFLint,<br/>terraform test, Trivy,<br/>Checkov"])
+  end
+  subgraph Z6["Z6 Deploy path, documented only"]
+    P4(["P4 Deploy job: plan and<br/>apply"])
+    D4[("D4 Terraform state")]
+  end
+  subgraph Z7["Z7 Upstream: provider registry, scanner<br/>releases, rule bundle"]
+    X5["X5 Upstream publishers"]
+  end
+  X1 -->|"F1 unauthenticated request"| D1
+  X2 -->|"F2 sts AssumeRole"| P1
+  P1 -->|"F3 list and read with<br/>temporary credentials"| D1
+  X3 -->|"F4 any S3 call their own<br/>policies allow"| D1
+  D1 -->|"F5 access records"| P2
+  P2 -->|"F6 log objects"| D2
+  X3 -->|"F7 read or delete logs"| D2
+  X4 -->|"F8 pull request"| D3
+  D3 -->|"F9 HCL and an offline plan"| P3
+  X5 -->|"F10 provider, tools, rule<br/>bundle"| P3
+  D3 -->|"F11 merged code"| P4
+  P4 -->|"F12 apply: bucket<br/>configuration"| D1
+  P4 -->|"F13 apply: role, policy,<br/>trust"| P1
+  P4 -->|"F14 state"| D4
+```
+
+### [Burn Note, a one-time secret sharing web app](models/secure-app/README.md)
+
+A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
+
+18 threats (8 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-app` commit `17885e636ee1`.
+
+```mermaid
+flowchart LR
+  subgraph Z1["Z1 Sender device"]
+    X1["X1 Sender"]
+    P1(["P1 Create page script"])
+  end
+  subgraph Z2["Z2 Link channel: chat, mail, clipboard"]
+    D1[("D1 Link at rest: chat<br/>history, clipboard,<br/>browser history")]
+  end
+  subgraph Z3["Z3 Recipient device"]
+    X2["X2 Recipient"]
+    P2(["P2 Reveal page script"])
+  end
+  subgraph Z4["Z4 Internet"]
+    X3["X3 Anonymous client"]
+  end
+  subgraph Z5["Z5 Netlify edge"]
+    P3(["P3 CDN: static files and<br/>headers"])
+    P4(["P4 Per-IP rate limit"])
+  end
+  subgraph Z6["Z6 Netlify Functions"]
+    P5(["P5 Function create"])
+    P6(["P6 Function reveal"])
+    P7(["P7 Function sweep,<br/>hourly"])
+  end
+  subgraph Z7["Z7 Netlify storage"]
+    D2[("D2 Blobs store secrets")]
+    D3[("D3 Function log")]
+  end
+  subgraph Z8["Z8 Owner workstation and repository"]
+    X4["X4 Owner"]
+    P8(["P8 Deploy with the<br/>Netlify CLI"])
+    D4[("D4 Working tree and<br/>node_modules")]
+  end
+  X1 -->|"F1 plaintext typed"| P1
+  P3 -->|"F2 pages and scripts"| P1
+  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime"| P4
+  P4 -->|"F4 requests under the<br/>limit"| P5
+  P5 -->|"F5 create-only write"| D2
+  P1 -->|"F6 link with id and key in<br/>the fragment"| D1
+  D1 -->|"F7 link opened"| P2
+  P3 -->|"F8 pages and scripts"| P2
+  P2 -->|"F9 POST id after a click"| P4
+  P4 -->|"F10 requests under the<br/>limit"| P6
+  P6 -->|"F11 read, claim, delete"| D2
+  P6 -->|"F12 ciphertext and IV"| P2
+  P2 -->|"F13 plaintext shown"| X2
+  P7 -->|"F14 delete expired and set<br/>the intake flag"| D2
+  P6 -->|"F15 event and one-way id<br/>tag"| D3
+  X3 -->|"F16 any request"| P4
+  X4 -->|"F17 deploy command"| P8
+  D4 -->|"F18 source and bundled<br/>dependencies"| P8
+  P8 -->|"F19 static files and<br/>function bundles"| P3
+  X4 -->|"F20 kill switch through<br/>the CLI"| D2
+```
+
+### [The GitHub Actions security gate, as an attack surface](models/secure-pipeline/README.md)
+
+A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
+
+13 threats (4 mitigated, 6 partly mitigated, 2 gap, 1 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `7328499ab2f8`.
+
+```mermaid
+flowchart LR
+  subgraph Z1["Z1 Contributor"]
+    X1["X1 Contributor"]
+    D1[("D1 Pull request head:<br/>code, workflow, gate,<br/>policy, exceptions")]
+  end
+  subgraph Z2["Z2 Upstream: actions, PyPI, scanner<br/>releases, base image, vulnerability<br/>database"]
+    X2["X2 Upstream publishers"]
+  end
+  subgraph Z3["Z3 GitHub-hosted runner"]
+    P1(["P1 Job setup: checkout,<br/>pip, scanner install"])
+    P2(["P2 The gate: python -m<br/>gate"])
+  end
+  subgraph Z4["Z4 GitHub repository and settings"]
+    P3(["P3 Actions: triggers,<br/>token, check runs"])
+    D2[("D2 Check runs and code<br/>scanning results")]
+    D3[("D3 Settings: ruleset,<br/>Actions permissions")]
+    P4(["P4 Merge decision:<br/>ruleset evaluation"])
+    D4[("D4 main branch")]
+  end
+  subgraph Z5["Z5 Maintainer"]
+    X3["X3 Maintainer"]
+  end
+  X1 -->|"F1 push commits and open a<br/>pull request"| D1
+  D1 -->|"F2 pull_request event"| P3
+  P3 -->|"F3 job with a read-only<br/>token"| P1
+  X2 -->|"F4 actions, packages,<br/>scanners, base image,<br/>vulnerability database"| P1
+  D1 -->|"F5 gate code, policy,<br/>exceptions and the tree to<br/>scan"| P2
+  P1 -->|"F6 pinned tools"| P2
+  P2 -->|"F7 exit code and SARIF"| D2
+  D2 -->|"F8 required check results"| P4
+  D3 -->|"F9 the live ruleset"| P4
+  X3 -->|"F10 presses merge"| P4
+  P4 -->|"F11 merge"| D4
+  X3 -->|"F12 edits settings"| D3
+```
+<!-- END GENERATED: index -->
+
+## Method, and why each framework is used where it is
+
+Three frameworks, each for the one job it is good at.
+
+**STRIDE per element, on a data-flow diagram, finds the threats.** STRIDE is a
+checklist of six ways a system fails (spoofing, tampering, repudiation,
+information disclosure, denial of service, elevation of privilege). Applied
+per element, it turns "what could go wrong?" into a finite list of questions:
+this is a data store, so could it be tampered with, read, or made unavailable?
+It is the core of each model because it is systematic. It asks about the
+boring elements too, and the grid shows the questions that had no answer. Its
+weakness is that it lists weaknesses of a design and says nothing about how
+likely anyone is to use them.
+
+**MITRE ATT&CK names what an attacker would do.** ATT&CK is a catalogue of
+techniques seen in real intrusions. A threat row gets a technique id only
+where the technique is what the attacker would be doing, with a sentence
+saying why. It is used for vocabulary and realism, not for discovery: ATT&CK
+has good coverage of cloud accounts, CI pipelines and supply chains, and
+almost none of application bugs such as cross-site scripting or a race
+condition. Rows like that say "none fits" instead of borrowing a technique
+that sounds close. Ids, names and tactics are checked against a committed
+snapshot of one ATT&CK release (see below), because ids change: the pinned
+release has no Defense Evasion tactic any more, and T1562 Impair Defenses,
+with every sub-technique under it, is retired.
+
+**The Lockheed Martin Cyber Kill Chain shows where controls sit in time.** A
+STRIDE table is flat. The kill chain orders one attack into seven stages
+(reconnaissance, weaponization, delivery, exploitation, installation, command
+and control, actions on objectives) and asks at each one: what stops the
+attacker here? That shows whether the controls are spread along the chain or
+all waiting at the same step. The seven stages were written for malware
+intrusions, and they fit cloud and CI attacks loosely: there is often no
+installation and no command channel. Those stages are marked "not applicable"
+instead of being forced. The Unified Kill Chain fits such attacks better and
+was not used, because its eighteen phases would need more scenarios than one
+or two per system to say anything.
+
+### Risk rating
+
+Each threat gets a likelihood and an impact from 1 to 3, rated with the
+existing controls in place, and one sentence of reasoning. Risk is the
+product. 6 or 9 is High, 3 or 4 is Medium, 1 or 2 is Low.
+
+| | Likelihood | Impact |
+|---|---|---|
+| 3 | Anyone on the internet, or any contributor, can do it with ordinary tools | Secrets or data are disclosed or destroyed, or the security control itself is silently defeated |
+| 2 | Needs a position or a precondition: stolen credentials, write access, a merged change, a compromised supplier, a person's cooperation | Bounded loss: one user's data, an outage, a control weakened but still visible |
+| 1 | Needs a platform flaw, precise timing, or several of the above at once | Nuisance, or metadata only |
+
+This is the author's judgement, written down so it can be argued with. It is
+not a calculation, and the reasoning column in each model matters more than
+the number. Finding severity (high, medium, low) is a separate judgement
+about how much the suggested change is worth, reasoned in each finding.
+
+### ATT&CK version
+
+The snapshot in
+[data/attack/enterprise-techniques.json](data/attack/enterprise-techniques.json)
+was built by
+[tools/build_attack_snapshot.py](tools/build_attack_snapshot.py) from MITRE's
+published STIX bundle. The file records the ATT&CK version, the URL it came
+from and the SHA-256 of the bundle. It holds every Enterprise technique and
+sub-technique id with its name, tactics and whether it is retired. The
+validator rejects an id that is not in it, an id that is retired, and a name
+that does not match the id.
+
+## Findings
+
+<!-- BEGIN GENERATED: findings -->
+13 findings: 1 high, 7 medium, 5 low. Full text and suggested changes are in [FINDINGS.md](FINDINGS.md).
+
+| # | Severity | Repository | Finding | Already known to the repository |
+|---|---|---|---|---|
+| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull request can change and still pass, and it describes the policy checks as protection against "a quiet edit". |
+| 2 | Medium | `secure-pipeline` | [F-SP-2](FINDINGS.md#f-sp-2): The workflow check does not notice a gate step that has been made non-blocking | No. The README lists what the workflow stage checks (pins, permissions, pull_request_target) and calls the checks "small and line-based", but does not name this hole. |
+| 3 | Medium | `secure-pipeline` | [F-SP-3](FINDINGS.md#f-sp-3): Nothing checks that the ruleset is live, and today it is not applied | Yes for "not applied": the README says so in bold and gives the command. Partly for drift: the scanner table says the policy stage does not know whether the ruleset is applied, but no check or next step addresses it. |
+| 4 | Medium | `cloud-baseline` | [F-CB-1](FINDINGS.md#f-cb-1): The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly. The README lists object lock, replication, CloudTrail and drift detection as not included. It does not say that any identity in the account with S3 permissions can remove the controls the module does include. |
+| 5 | Medium | `cloud-baseline` | [F-CB-2](FINDINGS.md#f-cb-2): The data bucket's policy restricts transport, not who may read | No. The README describes the reader role as least privilege, which is true of the role. It does not say that the role is not the only way to the data. |
+| 6 | Medium | `secure-app` | [F-SA-1](FINDINGS.md#f-sa-1): Draft and superseded deploys run their own function code against the production store | No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security conclusion from it. The app's threat model has no row for it. |
+| 7 | Medium | `cloud-baseline` | [F-CB-3](FINDINGS.md#f-cb-3): The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits | Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The branch restriction and the permissions boundary are not mentioned. |
+| 8 | Medium | `cloud-baseline`, `secure-app` | [F-CB-4](FINDINGS.md#f-cb-4): Two of the three repositories have a CI gate and nothing that makes it block a merge | No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains why a gate without it is advice. |
+| 9 | Low | `secure-app` | [F-SA-2](FINDINGS.md#f-sa-2): The deploy bundles the workstation's node_modules without reinstalling from the lockfile | No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them. |
+| 10 | Low | `cloud-baseline` | [F-CB-5](FINDINGS.md#f-cb-5): The reader role's trust policy has no conditions | No. The variable description and the tests cover wildcards and account roots only. |
+| 11 | Low | `secure-app` | [F-SA-3](FINDINGS.md#f-sa-3): A link whose key has one wrong character deletes the secret before the error is seen | Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's threat model marks "a truncated or mistyped link burns the secret" as Mitigated. |
+| 12 | Low | `secure-app` | [F-SA-4](FINDINGS.md#f-sa-4): Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early | Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed or that the operator has no purge. |
+| 13 | Low | `secure-pipeline` | [F-SP-4](FINDINGS.md#f-sp-4): The secrets stage finds a committed secret after it is public, and the documents do not say what to do then | No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is. |
+<!-- END GENERATED: findings -->
+
+None of the modelled repositories was changed from here. Each finding is a
+proposal to that repository's owner.
+
+## Run it
+
+Needs Python 3.11 or newer and git. Node.js 20 or newer is optional and adds
+the real Mermaid parser.
+
+```
+python -m venv .venv
+.venv/Scripts/python -m pip install --require-hashes -r requirements.txt    # Windows
+.venv/bin/python -m pip install --require-hashes -r requirements.txt        # Linux, macOS
+
+python demo.py                 # validate, regenerate Markdown, write reports/
+python demo.py --check         # validate only; fail if generated Markdown is stale
+python demo.py --json          # the same result as JSON
+python -m pytest -q
+```
+
+To resolve evidence pointers, the modelled repositories must be on disk at the
+commits in [sources.yaml](sources.yaml). By default they are looked for next
+to this folder (`../secure-app`, `../secure-pipeline`, `../cloud-baseline`).
+`--siblings PATH` or `THREAT_MODELS_SIBLINGS` points somewhere else. When they
+are absent, the run says so, counts the pointers it did not check, and leaves
+the committed report alone. `--require-siblings` turns that skip into a
+failure.
+
+To parse the diagrams with Mermaid itself:
+
+```
+cd tools/mermaid-check
+npm ci --ignore-scripts
+```
+
+After that `python demo.py` runs the parser automatically.
+`--require-mermaid-parser` fails the run when it is not installed.
+
+Exit codes: 0 everything passed, 1 a check or a negative control failed, 2 an
+input was missing or unreadable.
+
+## What the validator proves, and what it cannot
+
+It proves that the documents are consistent with themselves and with the code
+they cite:
+
+- every threat has a status, and no row claims a mitigation without pointing
+  at something;
+- every pointer names a file that exists at the pinned commit and contains the
+  quoted text;
+- every ATT&CK id is real and current in the pinned release, and carries its
+  right name;
+- every kill chain has its stages in order, and no stage claims to be stopped
+  by a row that is a gap;
+- the Markdown matches the YAML;
+- every diagram is syntactically valid Mermaid.
+
+Each of those rules has a negative control: a fixture that breaks the rule,
+and a test that requires the validator to reject it for that reason. They run
+in `python demo.py` and in the tests, and the committed result is in
+[reports/validation.md](reports/validation.md).
+
+It cannot prove that a threat model is right. A pointer shows that a file
+contains a string, not that the control works. That is the job of the tests
+in the modelled repositories, which is why many pointers name a test. Nothing
+checks whether a threat is missing, whether a rating is fair, or whether an
+ATT&CK technique is the best fit. Those are judgements, and the reasoning is
+written next to each one so a reader can disagree.
+
+## What this does not prove
+
+- **No penetration test.** Nobody attacked anything. Every threat and every
+  finding comes from reading code and documentation.
+- **No live system.** The secret sharing app is not deployed. The Terraform
+  has not been applied, and no AWS account exists for this work. The pipeline
+  has never run on GitHub and its ruleset is not applied. Several findings
+  depend on how Netlify, GitHub and AWS behave. The Netlify and GitHub
+  statements were checked against their documentation on 2026-11-16. The AWS
+  statements are from the author's knowledge of AWS documentation and were
+  not rechecked.
+- **No proof of concept.** No finding was exploited. Severity is argued, not
+  demonstrated.
+- **No second reviewer.** One author wrote the models, and the same author
+  wrote the checks. The validator catches inconsistency, not a blind spot.
+- **Diagrams are parsed, not rendered.** The structural check and the Mermaid
+  parser confirm the syntax. Nothing here draws a diagram, and GitHub renders
+  with its own Mermaid version, which may differ from the one pinned in
+  `tools/mermaid-check`. The diagrams use only flowchart syntax that has been
+  stable across Mermaid releases, to keep that risk small.
+- **Not compliance.** A threat model is a design review. It is not an audit
+  and makes no compliance claim.
+
+## What I would do next
+
+1. Publish the modelled repositories, set `url` for each in `sources.yaml`,
+   and regenerate so every evidence path becomes a link to the file at its
+   commit.
+2. Have CI check out the modelled repositories at the pinned commits, so the
+   evidence check runs there instead of being skipped.
+3. Send the findings to the modelled repositories as issues or pull requests,
+   starting with the first three.
+4. After the app is deployed, rerun its live check and move the rows that
+   depend on Netlify's behaviour from "documented" to "observed".
+5. Add a second scenario per system using the Unified Kill Chain, and compare
+   what it shows that the seven-stage chain hides.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `models/<system>/model.yaml` | The model: assets, elements, flows, threats, kill chains, findings |
+| `models/<system>/README.md` | Generated from the YAML |
+| `FINDINGS.md` | Generated: every finding, ranked |
+| `sources.yaml` | The commit each model was written against |
+| `data/attack/` | The ATT&CK technique snapshot |
+| `tm/` | The validator and the renderer |
+| `tools/build_attack_snapshot.py` | Rebuilds the snapshot from a STIX bundle |
+| `tools/mermaid-check/` | Parses diagrams with Mermaid in Node |
+| `tests/fixtures/` | One valid model and the one-change cases that must be rejected |
+| `reports/` | The last validation run that had the modelled repositories on disk |
+| `DIRECTION.md` | The brief, the decisions, what went wrong, and how to check each claim |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
