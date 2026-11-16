@@ -1,0 +1,4 @@
+description: The file exists, but the text the mitigation relies on is not in it.
+expect: {check: evidence, message: "does not contain"}
+changes:
+  - {set: [threats, 0, mitigations, 0, evidence, 0, contains], value: "this sentence is not in the file 7f3a91"}

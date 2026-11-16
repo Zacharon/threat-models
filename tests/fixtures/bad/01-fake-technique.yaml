@@ -1,0 +1,7 @@
+description: A threat cites T9999, which is not an ATT&CK technique id.
+expect: {check: attack, message: "not in the ATT&CK"}
+changes:
+  - {set: [threats, 0, attack], value: [T9999]}
+  - {delete: [attack, T1190]}
+  - {set: [attack, T9999], value: {name: Made Up Technique, why: It sounds plausible.}}
+  - {delete: [kill_chains, 0, steps, 2, attack]}

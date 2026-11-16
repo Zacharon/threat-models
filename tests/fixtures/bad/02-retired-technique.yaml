@@ -1,0 +1,7 @@
+description: >-
+  A threat cites T1562.008, which was a real id for years and is revoked in the pinned
+  ATT&CK version. This is the mistake memory makes.
+expect: {check: attack, message: "revoked or deprecated"}
+changes:
+  - {set: [threats, 0, attack], value: [T1190, T1562.008]}
+  - {set: [attack, T1562.008], value: {name: Disable or Modify Cloud Logs, why: Remembered, not looked up.}}

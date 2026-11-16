@@ -1,0 +1,4 @@
+description: A kill chain claims to be stopped by a threat row that is a gap.
+expect: {check: kill-chains, message: "A gap cannot stop anything"}
+changes:
+  - {set: [kill_chains, 0, steps, 3, threat], value: M-02}

@@ -1,0 +1,4 @@
+description: The id is real but the name written next to it belongs to a different technique.
+expect: {check: attack, message: "the snapshot says"}
+changes:
+  - {set: [attack, T1190, name], value: Drive-by Compromise}
