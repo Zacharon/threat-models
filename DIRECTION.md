@@ -72,12 +72,16 @@ Real failures from this run, in the order they happened.
 
 1. **ATT&CK ids from memory were out of date.** Before writing any model I
    listed the candidate ids I expected to use against the freshly built
-   snapshot. Two were retired in ATT&CK 20.1: T1562.008 (Disable or Modify
-   Cloud Logs; the current id is T1685.002 Disable or Modify Cloud Log) and T1656
-   (Impersonation; the current id is T1684.001). The Defense Evasion tactic I expected does
-   not exist in this release. Had the models been written first, those ids
-   would have gone in. This is why `tests/fixtures/bad/02-retired-technique.yaml`
-   exists.
+   snapshot. Two were already retired in the pinned 20.1 snapshot: T1562.008
+   (Disable or Modify Cloud Logs; the current id is T1685.002 Disable or
+   Modify Cloud Log) and T1656 (Impersonation; the current id is T1684.001).
+   Both were revoked in v19.0, not in 20.1: MITRE's
+   [v18.1 to v19.0 changelog](https://attack.mitre.org/docs/changelogs/v18.1-v19.0/changelog.json)
+   lists them, and T1562 Impair Defenses, under "revocations". The first
+   version of this entry said 20.1; the cross-vendor review caught it (item
+   17 below). The Defense Evasion tactic I expected does not exist in the
+   pinned release. Had the models been written first, those ids would have
+   gone in. This is why `tests/fixtures/bad/02-retired-technique.yaml` exists.
 2. **I assumed the wrong Mermaid major version.** I expected 11.x. `npm view
    mermaid version` returned 12.3.0, which is what is pinned.
 3. **The first YAML drafts had quoting errors.** Two element names contained
@@ -122,6 +126,55 @@ Real failures from this run, in the order they happened.
     download a checksum-pinned actionlint to do it. This repository does not,
     so in CI the workflow is checked only by the tests in
     `tests/test_repository.py` (pins, permissions, triggers).
+
+### Caught by the cross-vendor review
+
+After the first report, the orchestrator had the repository reviewed by a
+model from another vendor (GPT-6.1 Sol). It returned six findings, all
+marked confirmed. I checked each against the files and, where it rested on
+an outside fact, against the source, before changing anything. I agreed
+with all six. The owner has not reviewed these fixes; they are logged here,
+not under Corrections.
+
+12. **Supply-chain rows were marked Mitigated when they were not.** SP-04,
+    CB-10 and SA-18 said pins and checksums closed the threat. They stop a
+    later swap, not a version that was malicious when it was chosen, and a
+    compromised tool inside the job can report a false pass without any
+    credential. SA-18's own rationale already admitted that, and SP-04's
+    residual admitted the unpinned `apk upgrade`. CB-10 also claimed a
+    compromised tool "reaches nothing", which is wrong: a false pass reaches
+    AWS at the next apply. All three are now Partly mitigated with the
+    verdict-integrity risk stated. Impact went from 2 to 3 on CB-10 and SA-18
+    under the README rubric ("the security control itself is silently
+    defeated"); SP-04 was already 3. Checking SA-18 again turned up something
+    the review did not say: the same development dependencies run on the
+    owner's workstation, where the Netlify CLI is signed in, so its residual
+    now points at SA-01 and the row is linked to F-SA-2.
+13. **KC-CB-2 claimed CI stopped the attack.** cloud-baseline has no
+    ruleset, so the failing check cannot block a merge. The stage is now
+    "detected", and the chain continues through a maintainer merging over the
+    red check and someone applying main. F-CB-4 also said a direct push to
+    main "skips the check entirely". Both modelled workflows run on `push` to
+    `main`, so a direct push is checked, after it has landed. Fixed.
+14. **SA-08's HTTP first-visit residual was wrong for the hosting address.**
+    Chromium's HSTS preload list (`net/http/transport_security_state_static.json`,
+    read 2026-11-16) has `{"name": "app", "policy": "public-suffix", "mode":
+    "force-https", "include_subdomains": true}`, and hstspreload.org reports
+    `app` as preloaded. So every `*.netlify.app` host is HTTPS-only in
+    browsers that use a preload list. The residual now applies only to a
+    custom domain, which would not be preloaded.
+15. **CB-12's likelihood broke the published rubric.** Its own rationale
+    named one precondition, "a merged change or the deploy role itself", and
+    the rubric puts one precondition at 2. It was rated 1. Now 2, which makes
+    it High (6).
+16. **F-SA-4 said there was no purge.** At the pinned commit,
+    `docs/operations.md` already describes emptying the store by hand (list
+    it, delete the keys). The finding now says there is no *selective*
+    purge, cites that procedure, and states its cost: it destroys real
+    unread secrets with the junk. SA-09's residual said the same and was
+    fixed too.
+17. **DIRECTION.md dated two ATT&CK revocations to the wrong release.** See
+    item 1.
 
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
