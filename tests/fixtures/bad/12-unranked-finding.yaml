@@ -1,0 +1,4 @@
+description: A finding has no rank, so "most serious first" cannot be generated.
+expect: {check: findings, message: "must be a whole number"}
+changes:
+  - {delete: [findings, 0, rank]}

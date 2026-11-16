@@ -1,0 +1,73 @@
+# The smallest model that passes every check. The negative controls in
+# ../../bad/ each change one thing here and must then be rejected.
+id: minimal
+title: Minimal fixture
+summary: A two-element system used only to test the validator.
+repo: secure-app
+scope: [One process and one store.]
+out_of_scope: [Everything else.]
+not_covered: [Nothing real is modelled here.]
+assets:
+  - {id: A1, name: Stored record, why: It is the only data.}
+boundaries:
+  - {id: Z1, name: Internet, trust: Nobody}
+  - {id: Z2, name: Service, trust: The operator}
+elements:
+  - {id: X1, name: Client, type: external, boundary: Z1}
+  - {id: P1, name: API, type: process, boundary: Z2}
+  - {id: D1, name: Store, type: store, boundary: Z2}
+flows:
+  - {id: F1, from: X1, to: P1, label: request}
+  - {id: F2, from: P1, to: D1, label: write}
+attack:
+  T1190:
+    name: Exploit Public-Facing Application
+    why: The API is reachable from the internet.
+threats:
+  - id: M-01
+    title: A crafted request reaches the store
+    element: P1
+    stride: T
+    attack: [T1190]
+    likelihood: 1
+    impact: 2
+    rationale: Input is validated.
+    status: mitigated
+    mitigations:
+      - control: Requests are validated.
+        evidence:
+          - {repo: secure-app, path: README.md, contains: Burn Note}
+  - id: M-02
+    title: The store is read by someone who should not
+    element: D1
+    stride: I
+    likelihood: 2
+    impact: 2
+    rationale: Nothing restricts readers.
+    status: gap
+    gap: No access control on the store.
+    finding: F-M-1
+kill_chains:
+  - id: KC-M-1
+    title: Crafted request
+    summary: An attacker sends a crafted request.
+    steps:
+      - {stage: reconnaissance, action: Find the API, outcome: proceeds}
+      - {stage: weaponization, action: Build the request, outcome: proceeds}
+      - {stage: delivery, action: Send it, attack: [T1190], outcome: proceeds}
+      - {stage: exploitation, action: Reach the store, outcome: stopped, threat: M-01, control: Validation refuses the request}
+      - {stage: installation, action: Persist, outcome: not-reached}
+      - {stage: command-and-control, action: None needed, outcome: not-applicable}
+      - {stage: actions-on-objectives, action: Read the store, outcome: not-reached}
+findings:
+  - id: F-M-1
+    rank: 1
+    severity: low
+    title: The store has no access control
+    repos: [secure-app]
+    threats: [M-02]
+    known: Not stated anywhere.
+    reasoning: Fixture text.
+    suggested_change: Fixture text.
+    evidence:
+      - {repo: secure-app, path: README.md}

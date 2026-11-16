@@ -1,0 +1,4 @@
+description: A mitigation is claimed with nothing to point at.
+expect: {check: status, message: "no evidence pointer"}
+changes:
+  - {set: [threats, 0, mitigations, 0, evidence], value: []}

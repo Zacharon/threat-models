@@ -1,0 +1,4 @@
+description: A mitigation points at a file that is not in the modelled repository.
+expect: {check: evidence, message: "does not exist at commit"}
+changes:
+  - {set: [threats, 0, mitigations, 0, evidence, 0], value: {repo: secure-app, path: src/no-such-file.js}}

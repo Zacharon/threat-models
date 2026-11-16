@@ -1,0 +1,7 @@
+description: A threat has no status.
+expect: {check: status, message: "no status"}
+changes:
+  - {delete: [threats, 0, status]}
+  - {set: [kill_chains, 0, steps, 3], value: {stage: exploitation, action: Reach the store, outcome: proceeds}}
+  - {set: [kill_chains, 0, steps, 4, outcome], value: proceeds}
+  - {set: [kill_chains, 0, steps, 6, outcome], value: proceeds}

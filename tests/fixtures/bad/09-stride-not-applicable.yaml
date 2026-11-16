@@ -1,0 +1,4 @@
+description: Spoofing is put on a data store, which STRIDE per element does not allow.
+expect: {check: stride, message: "does not apply"}
+changes:
+  - {set: [threats, 1, stride], value: S}

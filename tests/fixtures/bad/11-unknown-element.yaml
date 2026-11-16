@@ -1,0 +1,4 @@
+description: A threat is put on an element the diagram does not have.
+expect: {check: structure, message: "is not an element or flow"}
+changes:
+  - {set: [threats, 0, element], value: P9}

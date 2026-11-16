@@ -1,0 +1,4 @@
+description: A gap that proposes no change.
+expect: {check: status, message: "must name the finding"}
+changes:
+  - {delete: [threats, 1, finding]}
