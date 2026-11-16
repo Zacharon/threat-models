@@ -140,9 +140,9 @@ Flows with no threat row are left out of the grid.
 | CB-07 | D2 | Repudiation | Access logs are deleted or logging is switched off, so reads cannot be reconstructed | [T1685.002](https://attack.mitre.org/techniques/T1685/002/), [T1070](https://attack.mitre.org/techniques/T1070/) | Logs go to a separate bucket that has its own public access block, versioning and TLS-only policy. Evidence: `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>Logs are kept for at least 30 days, 365 by default. Evidence: `cloud-baseline/modules/secure-bucket/tests/input_validation.tftest.hcl` (terraform test)<br><br>**What remains:** Any identity that can delete objects in the log bucket, or call PutBucketLogging on the data bucket, removes the record. AWS documents server access logging as best effort, so the record has holes even when nobody tampers with it, and there are no CloudTrail data events behind it. See F-CB-1. | Partly mitigated | Medium (4) |
 | CB-08 | D2 | Tampering | Another bucket or account writes forged records into the log bucket | none fits | Log delivery is allowed only for this data bucket and this account, under one prefix. Evidence: `cloud-baseline/modules/secure-bucket/main.tf` | Mitigated | Low (1) |
 | CB-09 | D3 | Tampering | A pull request weakens the module, or silences the scanner that would object | [T1677](https://attack.mitre.org/techniques/T1677/) | The module's security properties are asserted by terraform test, and a test proves that weakening the module makes them fail. Evidence: `cloud-baseline/tests/test_layers_fail_when_broken.py` (test)<br><br>Trivy fails on any severity, Checkov runs on the HCL and on the plan with four custom rules, and the gate must fail on a deliberately insecure example. Evidence: `cloud-baseline/tests/test_negative_control.py` (test), `cloud-baseline/tests/test_suppressions.py` (test)<br><br>There is no global skip list, and every inline suppression must carry a reason and appear in an inventory. Evidence: `cloud-baseline/tests/test_suppressions.py` (test), `cloud-baseline/tests/test_suppressions.py` (test)<br><br>**What remains:** A suppression needs a reason, not a true one, and the tests that enforce all of this are in the pull request too. The repository has no branch ruleset, so a red gate does not block a merge. See F-CB-4. | Partly mitigated | High (6) |
-| CB-10 | F10 | Tampering | A compromised Terraform provider, scanner or rule bundle runs in CI | [T1195.001](https://attack.mitre.org/techniques/T1195/001/) | Terraform, TFLint, Trivy and actionlint are pinned by version and SHA-256, and Trivy's rule bundle by digest. Evidence: `cloud-baseline/ci/install-tools.sh`, `cloud-baseline/trivy.yaml`<br><br>The provider is pinned by a committed lock file, and Python packages are installed with hash checking. Evidence: `cloud-baseline/tests/test_secure_gate.py` (test)<br><br>The workflow holds no cloud credential and never applies, so a compromised tool reaches nothing. Evidence: `cloud-baseline/tests/test_workflow.py` (test) | Mitigated | Low (2) |
+| CB-10 | F10 | Tampering | A compromised Terraform provider, scanner or rule bundle runs in CI | [T1195.001](https://attack.mitre.org/techniques/T1195/001/) | Terraform, TFLint, Trivy and actionlint are pinned by version and SHA-256, and Trivy's rule bundle by digest. Evidence: `cloud-baseline/ci/install-tools.sh`, `cloud-baseline/trivy.yaml`<br><br>The provider is pinned by a committed lock file, and Python packages are installed with hash checking. Evidence: `cloud-baseline/tests/test_secure_gate.py` (test)<br><br>The workflow holds no cloud credential and never applies, so a compromised tool cannot change AWS from the job. Evidence: `cloud-baseline/tests/test_workflow.py` (test)<br><br>**What remains:** Hashes and digests stop later substitution, not a release that was malicious when it was pinned. A compromised Terraform, provider, scanner or rule bundle can make the gate pass a change it should fail, and the change then reaches AWS through the next apply, whoever runs it. The Python hashes were recorded from the package index, not checked against a signature. | Partly mitigated | Medium (3) |
 | CB-11 | P4 | Elevation of privilege | The deploy role is assumed by a run that is not the reviewed workflow on main | [T1078.004](https://attack.mitre.org/techniques/T1078/004/), [T1677](https://attack.mitre.org/techniques/T1677/) | The documented role trusts GitHub's OIDC provider for one repository and one environment, with no stored key, and the environment requires a reviewer. Evidence: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`<br><br>The document is kept out of .github/workflows so it cannot run, and a test checks that. Evidence: `cloud-baseline/tests/test_workflow.py` (test)<br><br>**What remains:** The document does not restrict the environment to the main branch. The example is started by hand and runs the workflow file from whichever branch is chosen, including one that drops the gate step. See F-CB-3. | Partly mitigated | High (6) |
-| CB-12 | P1 | Elevation of privilege | Through the deploy role, a change to the Terraform grants the reader role more than read access | [T1098.003](https://attack.mitre.org/techniques/T1098/003/) | The reader policy is asserted to be exactly list and read, and the plan scan evaluates IAM checks that the HCL scan cannot. Evidence: `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test), `cloud-baseline/tests/test_readme.py` (test)<br><br>The deploy document tells the reader to scope the deploy role to the two buckets, one role and one policy. Evidence: `cloud-baseline/docs/deploy-with-oidc.md`<br><br>**What remains:** The role the module creates has no permissions boundary, and the document does not ask for one. The checks above judge the code before the merge. Nothing limits what the deploy role can write into the policy afterwards. See F-CB-3. | Partly mitigated | Medium (3) |
+| CB-12 | P1 | Elevation of privilege | Through the deploy role, a change to the Terraform grants the reader role more than read access | [T1098.003](https://attack.mitre.org/techniques/T1098/003/) | The reader policy is asserted to be exactly list and read, and the plan scan evaluates IAM checks that the HCL scan cannot. Evidence: `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test), `cloud-baseline/tests/test_readme.py` (test)<br><br>The deploy document tells the reader to scope the deploy role to the two buckets, one role and one policy. Evidence: `cloud-baseline/docs/deploy-with-oidc.md`<br><br>**What remains:** The role the module creates has no permissions boundary, and the document does not ask for one. The checks above judge the code before the merge. Nothing limits what the deploy role can write into the policy afterwards. See F-CB-3. | Partly mitigated | High (6) |
 | CB-13 | P4 | Tampering | The plan that is applied is not the plan that was scanned | none fits | No security setting is a variable, and input validation runs on every plan whatever the variable file. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/tests/input_validation.tftest.hcl` (terraform test)<br><br>**What remains:** The gate scans a plan made from offline.tfvars without credentials. The documented deploy applies a plan made from production.tfvars that no scanner reads. A comment in the document admits it. See F-CB-3. | Partly mitigated | Low (2) |
 | CB-14 | D4 | Tampering | Terraform state is read or altered | none fits | State and plan files are git-ignored, so a local apply cannot commit them by accident. Evidence: `cloud-baseline/.gitignore`<br><br>**What remains:** There is no backend, so a first apply would write state to a local file with no locking and no encryption. The example says so in a comment and the deploy document lists a remote backend as a setup step. | Partly mitigated | Low (2) |
 | CB-15 | D1 | Information disclosure | Data at rest is readable by anyone who obtains the stored bytes | none fits | Both buckets have default encryption, and the data bucket switches to SSE-KMS when a key is given. Evidence: `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>**Accepted.** SSE-S3 is the default because a customer-managed key has a monthly cost, and the reason is written next to the suppressed check. With SSE-S3, s3:GetObject is the only permission a reader needs. Setting kms_key_arn adds a second one. | Accepted | Low (2) |
@@ -159,11 +159,11 @@ Risk is likelihood times impact, each 1 to 3, rated with the controls in the cod
 | CB-06 | 2 | 3 | High (6) | Destroying cloud storage for ransom is an established attack and needs only write access. Versioning gives a recovery window, but the attacker can close it with the same access. |
 | CB-09 | 2 | 3 | High (6) | The gate is thorough about the Terraform, but it is defined in the same pull request, and nothing in the repository makes its result required before a merge. |
 | CB-11 | 2 | 3 | High (6) | The documented trust policy names the repository and the environment, and GitHub's token subject leaves the branch out when a job uses an environment. Anyone who can push a branch can offer an edited deploy workflow for approval, and an approver sees a familiar name. |
+| CB-12 | 2 | 3 | High (6) | It needs one precondition: a merged change, or the deploy role itself. The deploy role must be able to edit one role and one policy, and without a ceiling that is enough to mint any permission in the account. The gate would flag a broadened reader policy, but nothing stops a merge over a red check (F-CB-4). |
 | CB-07 | 2 | 2 | Medium (4) | Removing the evidence is the usual step after reading data, and the logs are ordinary objects. Losing them does not expose anything further, but it removes the only record. |
 | CB-01 | 1 | 3 | Medium (3) | Four settings each have to be undone first, and they are not inputs. A caller of the module cannot do it, and a pull request that tries is caught by three scanners. |
-| CB-12 | 1 | 3 | Medium (3) | It needs a merged change or the deploy role itself. The deploy role must be able to edit one role and one policy, and without a ceiling that is enough to mint any permission in the account. |
+| CB-10 | 1 | 3 | Medium (3) | Everything downloaded is pinned by hash or digest, so an attacker has to compromise a version that was already recorded. If they did, the tool runs in the job that decides whether the Terraform passes, and could report a pass. A falsified verdict is the gate silently defeated, credential or not. |
 | CB-02 | 1 | 2 | Low (2) | Both bucket policies refuse such requests outright, and a custom rule checks the statement that does it. |
-| CB-10 | 1 | 2 | Low (2) | Everything downloaded is pinned by hash or digest, and the job has no cloud credential to steal. |
 | CB-13 | 1 | 2 | Low (2) | The inputs that differ between the two plans cannot switch a control off, because the controls are not inputs. What goes unscanned is who is named as a reader. |
 | CB-14 | 1 | 2 | Low (2) | This module's state holds names and policies, not keys or passwords. Altered state could make an apply replace or abandon resources. |
 | CB-15 | 1 | 2 | Low (2) | Default encryption covers the storage layer. It does not separate anyone who already has read permission. |
@@ -184,7 +184,7 @@ Enterprise ATT&CK 20.1. Ids, names and tactics are checked against [data/attack/
 | [T1485.001](https://attack.mitre.org/techniques/T1485/001/) | Lifecycle-Triggered Deletion | Impact | CB-06, KC-CB-1 | A lifecycle rule that expires everything deletes the bucket's contents without a single delete call from the attacker. |
 | [T1486](https://attack.mitre.org/techniques/T1486/) | Data Encrypted for Impact | Impact | CB-06 | Objects can be rewritten encrypted with a key only the attacker holds, using S3's own customer-provided-key option. |
 | [T1490](https://attack.mitre.org/techniques/T1490/) | Inhibit System Recovery | Impact | CB-05, CB-06 | Suspending versioning, or expiring noncurrent versions early, removes the only recovery path the module provides. |
-| [T1530](https://attack.mitre.org/techniques/T1530/) | Data from Cloud Storage | Collection | CB-01, CB-04, KC-CB-1 | The asset is objects in S3, and reading them is the attacker's goal. |
+| [T1530](https://attack.mitre.org/techniques/T1530/) | Data from Cloud Storage | Collection | CB-01, CB-04, KC-CB-1, KC-CB-2 | The asset is objects in S3, and reading them is the attacker's goal. |
 | [T1548.005](https://attack.mitre.org/techniques/T1548/005/) | Temporary Elevated Cloud Access | Privilege escalation | CB-03 | The reader role is entered with AssumeRole, so a compromised trusted principal gains its access for a session. |
 | [T1593.003](https://attack.mitre.org/techniques/T1593/003/) | Code Repositories | Reconnaissance | KC-CB-2 | The module and its gate are public, so an attacker knows exactly which checks a change must pass. |
 | [T1619](https://attack.mitre.org/techniques/T1619/) | Cloud Storage Object Discovery | Discovery | CB-04, KC-CB-1 | Listing the bucket is the first call an attacker with credentials makes, and the bucket policy does not limit who may list. |
@@ -238,7 +238,7 @@ flowchart TD
 
 ### KC-CB-2: A pull request tries to make the bucket public
 
-The attack the gate was built for. An outsider proposes a change that removes the public access block and adds a public statement, with suppression comments to quiet the scanners.
+The attack the gate was built for. An outsider proposes a change that removes the public access block and adds a public statement, with suppression comments to quiet the scanners. The gate catches it. What the gate cannot do is stop a merge: with no ruleset, a red check is information for the person who presses merge.
 
 ```mermaid
 flowchart TD
@@ -247,26 +247,24 @@ flowchart TD
   s1 --> s2
   s3["3. Delivery: NO CONTROL<br/>Open a pull request."]
   s2 --> s3
-  s4["4. Exploitation: STOPPED<br/>CI runs the gate on the change."]
+  s4["4. Exploitation: DETECTED<br/>CI runs the gate on the change."]
   s3 --> s4
-  c4{{"CB-09: terraform test fails on the<br/>missing block, Trivy fails on any<br/>severity, and a Checkov-honoured<br/>skip that is not in the inventory<br/>fails the verdict."}}
+  c4{{"CB-09: terraform test fails on the<br/>missing block, Trivy fails on any<br/>severity, and a Checkov-honoured<br/>skip that is not in the inventory<br/>fails the verdict. The pull<br/>request shows a red check."}}
   s4 --- c4
-  s5["5. Installation: not reached<br/>Get the change merged."]
-  s4 -.-> s5
+  s5["5. Installation: NO CONTROL<br/>A maintainer merges anyway, persuaded that the failures are<br/>noise or not reading them."]
+  s4 --> s5
   s6["6. Command and control: not applicable<br/>No channel is needed."]
   s5 --> s6
-  s7["7. Actions on objectives: not reached<br/>Wait for an apply and read the bucket anonymously."]
-  s6 -.-> s7
+  s7["7. Actions on objectives: NO CONTROL<br/>Someone applies main, the bucket becomes public, and the<br/>attacker reads it anonymously."]
+  s6 --> s7
   classDef control fill:#cfe2ff,stroke:#084298,color:#000;
   class c4 control;
+  classDef detected fill:#fff3cd,stroke:#997404,color:#000;
+  class s4 detected;
   classDef notapplicable fill:#e9ecef,stroke:#6c757d,color:#000,stroke-dasharray: 4 3;
   class s6 notapplicable;
-  classDef notreached fill:#e9ecef,stroke:#6c757d,color:#000,stroke-dasharray: 4 3;
-  class s5,s7 notreached;
   classDef proceeds fill:#f8d7da,stroke:#842029,color:#000;
-  class s1,s2,s3 proceeds;
-  classDef stopped fill:#d1e7dd,stroke:#0f5132,color:#000;
-  class s4 stopped;
+  class s1,s2,s3,s5,s7 proceeds;
 ```
 
 | Stage | What the attacker does | ATT&CK | Outcome | Control or note |
@@ -274,10 +272,10 @@ flowchart TD
 | Reconnaissance | Read the module and the gate configuration to see which checks a change must pass. | [T1593.003](https://attack.mitre.org/techniques/T1593/003/) | No control acts here | Public by design. |
 | Weaponization | Write a change that drops the public access block and adds an Allow for everyone, with inline skip comments and plausible reasons. |  | No control acts here |  |
 | Delivery | Open a pull request. | [T1677](https://attack.mitre.org/techniques/T1677/) | No control acts here |  |
-| Exploitation | CI runs the gate on the change. |  | A control breaks the chain here | CB-09: terraform test fails on the missing block, Trivy fails on any severity, and a Checkov-honoured skip that is not in the inventory fails the verdict. |
-| Installation | Get the change merged. |  | Not reached, because the chain broke earlier | Only if a maintainer merges over a red check. No ruleset prevents that (F-CB-4). |
+| Exploitation | CI runs the gate on the change. |  | Not stopped, but noticed | CB-09: terraform test fails on the missing block, Trivy fails on any severity, and a Checkov-honoured skip that is not in the inventory fails the verdict. The pull request shows a red check. |
+| Installation | A maintainer merges anyway, persuaded that the failures are noise or not reading them. |  | No control acts here | CB-09: No ruleset makes the check required (F-CB-4). The push to main runs CI again and fails again, after the change has landed. |
 | Command and control | No channel is needed. |  | This stage does not exist in this attack |  |
-| Actions on objectives | Wait for an apply and read the bucket anonymously. |  | Not reached, because the chain broke earlier | There is no apply job. A person would have to run one. |
+| Actions on objectives | Someone applies main, the bucket becomes public, and the attacker reads it anonymously. | [T1530](https://attack.mitre.org/techniques/T1530/) | No control acts here | There is no apply job, so a person has to run the apply. An account-level public access block, out of scope here, would still refuse the public policy. |
 
 ## Findings from this model
 
@@ -293,9 +291,9 @@ Full text, with the suggested change for each, is in [FINDINGS.md](../../FINDING
 
 ## Where the system holds up
 
-- Public exposure. Four fixed settings, no ACLs, three scanners and a negative control stand between a change and a public bucket (CB-01, KC-CB-2).
+- Public exposure. Four fixed settings, no ACLs, three scanners and a negative control make a change that exposes the bucket fail loudly (CB-01, KC-CB-2). Without a ruleset, failing loudly is as far as it goes (F-CB-4).
 - Transport. The TLS deny is on both buckets and checked by a custom rule written because the built-in one misses private buckets (CB-02).
-- CI supply chain. Every download is pinned by hash or digest and the job holds no cloud credential (CB-10).
+- CI supply chain. Every download is pinned by hash or digest, so no tool can be swapped after it was chosen, and the job holds no cloud credential (CB-10, partly mitigated).
 - Input validation. A caller cannot pass a wildcard or account-root principal, and no security setting is an input at all (CB-03, CB-13).
 
 ## Not covered by this model

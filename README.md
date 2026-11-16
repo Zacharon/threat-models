@@ -30,14 +30,14 @@ this was written, so evidence paths are printed as text, not links (see
 <!-- BEGIN GENERATED: numbers -->
 | Model | Threats | Mitigated | Partly | Gap | Accepted | High risk | ATT&CK techniques | Kill chains | Evidence pointers | Findings |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [cloud-baseline](models/cloud-baseline/README.md) | 15 | 4 | 8 | 2 | 1 | 6 | 15 | 2 | 50 | 5 |
-| [secure-app](models/secure-app/README.md) | 18 | 8 | 8 | 1 | 1 | 3 | 16 | 2 | 59 | 4 |
-| [secure-pipeline](models/secure-pipeline/README.md) | 13 | 4 | 6 | 2 | 1 | 4 | 9 | 2 | 45 | 4 |
-| **All** | 46 | 16 | 22 | 5 | 3 | 13 | 30 distinct | 6 | 154 | 13 |
+| [cloud-baseline](models/cloud-baseline/README.md) | 15 | 3 | 9 | 2 | 1 | 7 | 15 | 2 | 50 | 5 |
+| [secure-app](models/secure-app/README.md) | 18 | 7 | 9 | 1 | 1 | 3 | 16 | 2 | 60 | 4 |
+| [secure-pipeline](models/secure-pipeline/README.md) | 13 | 3 | 7 | 2 | 1 | 4 | 9 | 2 | 45 | 4 |
+| **All** | 46 | 13 | 25 | 5 | 3 | 14 | 30 distinct | 6 | 155 | 13 |
 
 ATT&CK version: Enterprise 20.1, 867 technique and sub-technique ids in the committed snapshot.
 
-Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 154 of 154 resolved, 0 failed, 0 skipped.
+Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 155 of 155 resolved, 0 failed, 0 skipped.
 <!-- END GENERATED: numbers -->
 
 These lines are written by `python demo.py` from the YAML. The count of
@@ -104,7 +104,7 @@ Each model is one generated page under `models/`. Top to bottom:
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-15 threats (4 mitigated, 8 partly mitigated, 2 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `cloud-baseline` commit `3c838448b6ce`.
+15 threats (3 mitigated, 9 partly mitigated, 2 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `cloud-baseline` commit `3c838448b6ce`.
 
 ```mermaid
 flowchart LR
@@ -155,7 +155,7 @@ flowchart LR
 
 A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-18 threats (8 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-app` commit `17885e636ee1`.
+18 threats (7 mitigated, 9 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-app` commit `17885e636ee1`.
 
 ```mermaid
 flowchart LR
@@ -217,7 +217,7 @@ flowchart LR
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-13 threats (4 mitigated, 6 partly mitigated, 2 gap, 1 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `7328499ab2f8`.
+13 threats (3 mitigated, 7 partly mitigated, 2 gap, 1 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `7328499ab2f8`.
 
 ```mermaid
 flowchart LR
@@ -342,7 +342,7 @@ that does not match the id.
 | 9 | Low | `secure-app` | [F-SA-2](FINDINGS.md#f-sa-2): The deploy bundles the workstation's node_modules without reinstalling from the lockfile | No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them. |
 | 10 | Low | `cloud-baseline` | [F-CB-5](FINDINGS.md#f-cb-5): The reader role's trust policy has no conditions | No. The variable description and the tests cover wildcards and account roots only. |
 | 11 | Low | `secure-app` | [F-SA-3](FINDINGS.md#f-sa-3): A link whose key has one wrong character deletes the secret before the error is seen | Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's threat model marks "a truncated or mistyped link burns the secret" as Mitigated. |
-| 12 | Low | `secure-app` | [F-SA-4](FINDINGS.md#f-sa-4): Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early | Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed or that the operator has no purge. |
+| 12 | Low | `secure-app` | [F-SA-4](FINDINGS.md#f-sa-4): Filling the storage cap closes intake for up to seven days, and there is no selective purge | Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk. |
 | 13 | Low | `secure-pipeline` | [F-SP-4](FINDINGS.md#f-sp-4): The secrets stage finds a committed secret after it is public, and the documents do not say what to do then | No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is. |
 <!-- END GENERATED: findings -->
 

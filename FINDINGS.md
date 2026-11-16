@@ -19,7 +19,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 | 9 | [F-SA-2](#f-sa-2) | Low | `secure-app` | The deploy bundles the workstation's node_modules without reinstalling from the lockfile |
 | 10 | [F-CB-5](#f-cb-5) | Low | `cloud-baseline` | The reader role's trust policy has no conditions |
 | 11 | [F-SA-3](#f-sa-3) | Low | `secure-app` | A link whose key has one wrong character deletes the secret before the error is seen |
-| 12 | [F-SA-4](#f-sa-4) | Low | `secure-app` | Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early |
+| 12 | [F-SA-4](#f-sa-4) | Low | `secure-app` | Filling the storage cap closes intake for up to seven days, and there is no selective purge |
 | 13 | [F-SP-4](#f-sp-4) | Low | `secure-pipeline` | The secrets stage finds a committed secret after it is public, and the documents do not say what to do then |
 
 ## F-SP-1
@@ -130,7 +130,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Where it can be seen: `cloud-baseline/.github/workflows/ci.yml`, `secure-app/.github/workflows/ci.yml`, `secure-pipeline/.github/rulesets/main.json`
 - Already known: No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains why a gate without it is advice.
 
-**Why this severity.** Medium. In cloud-baseline and secure-app a failing check is a red mark on a pull request that can still be merged, and a direct push to main skips the check entirely. secure-pipeline already solved this, so the gap is one of consistency across the portfolio. It is not high because both repositories have one maintainer and neither deploys from CI.
+**Why this severity.** Medium. In cloud-baseline and secure-app a failing check is a red mark on a pull request that can still be merged, and a direct push to main lands first and is checked afterwards: the push runs CI, and a failure then reports a problem that is already on main. secure-pipeline already solved this, so the gap is one of consistency across the portfolio. It is not high because both repositories have one maintainer and neither deploys from CI.
 
 **Suggested change.** Copy secure-pipeline's .github/rulesets/main.json into both repositories with their own job names as the required checks ("Offline checks and policy gate" for cloud-baseline, "verify" for secure-app), and note in each README that it is committed and not yet applied. For secure-app this matters most if the owner ever switches to deploying from GitHub.
 
@@ -140,7 +140,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 
 - Severity: Low
 - Repository: `secure-app`
-- Threat rows: SA-02 in [models/secure-app](models/secure-app/README.md)
+- Threat rows: SA-02, SA-18 in [models/secure-app](models/secure-app/README.md)
 - Where it can be seen: `secure-app/scripts/deploy.mjs`, `secure-app/docs/deploy.md`
 - Already known: No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them.
 
@@ -178,17 +178,17 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 
 ## F-SA-4
 
-**Filling the storage cap closes intake for up to seven days, and there is no way to purge junk early**
+**Filling the storage cap closes intake for up to seven days, and there is no selective purge**
 
 - Severity: Low
 - Repository: `secure-app`
 - Threat rows: SA-09 in [models/secure-app](models/secure-app/README.md)
-- Where it can be seen: `secure-app/src/server/store.js`, `secure-app/netlify/functions/create.mjs`, `secure-app/docs/operations.md`
-- Already known: Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed or that the operator has no purge.
+- Where it can be seen: `secure-app/src/server/store.js`, `secure-app/netlify/functions/create.mjs`, `secure-app/docs/operations.md`, `secure-app/docs/operations.md`
+- Already known: Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk.
 
-**Why this severity.** Low. No secret is exposed and the service is a demonstration. But the cost to the attacker is one hour from nine addresses, the outage lasts as long as the longest lifetime, and it can be repeated.
+**Why this severity.** Low. No secret is exposed and the service is a demonstration. But the cost to the attacker is one hour from nine addresses, and it can be repeated. The owner then chooses between an outage as long as the longest lifetime and emptying the store by hand, which destroys every real unread secret along with the junk.
 
-**Suggested change.** Add an owner command that deletes unread secrets by expiry range (ids start with their expiry time, so the sweep can already tell them apart) and document it under "Taking it down fast". Consider refusing the seven-day lifetime once the store is more than half full.
+**Suggested change.** Add an owner command that deletes unread secrets whose expiry falls in a given range (ids start with their expiry time, so a flood shows up as a dense range the sweep can already read) and document it under "Taking it down fast", including that it also deletes any real secret created in that window. Consider refusing the seven-day lifetime once the store is more than half full, which shortens the outage either way.
 
 ## F-SP-4
 
