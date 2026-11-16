@@ -1,0 +1,4 @@
+# Runtime and test dependencies. requirements.txt is compiled from this file:
+#   uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
+PyYAML==6.0.3
+pytest==9.0.3

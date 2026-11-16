@@ -1,0 +1,7 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Node packages for the optional Mermaid parser. package-lock.json IS committed.
+node_modules/
