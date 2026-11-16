@@ -244,7 +244,16 @@ passed with the modelled repositories, 69 passed and 2 skipped without. One
 problem: the write-mode run changed `reports/`, because two modelled
 repositories had gained commits (section 4, item 18). That was fixed after
 this run, so this run's results are recorded here and not taken as proof of
-the fix. The fix's own check is the third run, below the first.
+the fix.
+
+Third run, at commit 8ce9962, same method, with secure-app and
+secure-pipeline both checked out ahead of their pinned commits: `python
+demo.py` without the modelled repositories PASS; with them and the parser,
+PASS, 155 of 155 resolved, 13 diagrams parsed, the two "checked out at a
+later commit" notes printed, and `git status` empty afterwards; `--check
+--json` verdict "pass" with nothing skipped; pytest 72 passed with the
+modelled repositories, 70 passed and 2 skipped without. The clone was
+deleted afterwards.
 
 First run, from the fifth commit: on 2026-11-16 on Windows, in a new clone in
 a temporary folder with a new Python 3.11 environment and
