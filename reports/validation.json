@@ -1,0 +1,294 @@
+{
+  "verdict": "pass",
+  "attack": {
+    "matrix": "Enterprise ATT&CK",
+    "version": "20.1",
+    "source_url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json",
+    "source_sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+    "retrieved": "2026-11-16",
+    "technique_count": 867
+  },
+  "models": [
+    {
+      "id": "cloud-baseline",
+      "repo": "cloud-baseline",
+      "threats": 15,
+      "by_status": {
+        "mitigated": 4,
+        "partial": 8,
+        "gap": 2,
+        "accepted": 1
+      },
+      "by_risk": {
+        "High": 6,
+        "Medium": 3,
+        "Low": 6
+      },
+      "by_stride": {
+        "S": 0,
+        "T": 6,
+        "R": 1,
+        "I": 4,
+        "D": 1,
+        "E": 3
+      },
+      "techniques": 15,
+      "evidence_pointers": 50,
+      "kill_chains": 2,
+      "findings": 5,
+      "elements": 13,
+      "flows": 14
+    },
+    {
+      "id": "secure-app",
+      "repo": "secure-app",
+      "threats": 18,
+      "by_status": {
+        "mitigated": 8,
+        "partial": 8,
+        "gap": 1,
+        "accepted": 1
+      },
+      "by_risk": {
+        "High": 3,
+        "Medium": 7,
+        "Low": 8
+      },
+      "by_stride": {
+        "S": 1,
+        "T": 6,
+        "R": 1,
+        "I": 4,
+        "D": 4,
+        "E": 2
+      },
+      "techniques": 16,
+      "evidence_pointers": 59,
+      "kill_chains": 2,
+      "findings": 4,
+      "elements": 16,
+      "flows": 20
+    },
+    {
+      "id": "secure-pipeline",
+      "repo": "secure-pipeline",
+      "threats": 13,
+      "by_status": {
+        "mitigated": 4,
+        "partial": 6,
+        "gap": 2,
+        "accepted": 1
+      },
+      "by_risk": {
+        "High": 4,
+        "Medium": 6,
+        "Low": 3
+      },
+      "by_stride": {
+        "S": 2,
+        "T": 5,
+        "R": 1,
+        "I": 1,
+        "D": 1,
+        "E": 3
+      },
+      "techniques": 9,
+      "evidence_pointers": 45,
+      "kill_chains": 2,
+      "findings": 4,
+      "elements": 11,
+      "flows": 12
+    }
+  ],
+  "evidence": {
+    "total": 154,
+    "resolved": 154,
+    "skipped": 0,
+    "failed": 0,
+    "repos": {
+      "cloud-baseline": {
+        "commit": "3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1",
+        "present": true,
+        "commit_found": true,
+        "head_is_pinned_commit": true
+      },
+      "secure-app": {
+        "commit": "17885e636ee1e4370f425a50518b73b4178d8064",
+        "present": true,
+        "commit_found": true,
+        "head_is_pinned_commit": true
+      },
+      "secure-pipeline": {
+        "commit": "7328499ab2f8c0bb4acd69ecd85714d0eb34160d",
+        "present": true,
+        "commit_found": true,
+        "head_is_pinned_commit": true
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "structure",
+      "name": "Models are complete and every reference resolves",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "status",
+      "name": "Every threat has a status, and every mitigation has evidence or is marked a gap",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "stride",
+      "name": "STRIDE categories are valid for the element they are put on",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "attack",
+      "name": "ATT&CK ids exist in the pinned 20.1 snapshot, with the right names",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "kill-chains",
+      "name": "Kill chains have seven ordered stages and controls backed by threat rows",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "findings",
+      "name": "Findings are complete, ranked and tied to threats",
+      "status": "pass",
+      "detail": "3 model(s)",
+      "problems": []
+    },
+    {
+      "id": "evidence",
+      "name": "Evidence pointers resolve at the recorded commits",
+      "status": "pass",
+      "detail": "154 of 154 pointers resolved",
+      "problems": []
+    },
+    {
+      "id": "docs",
+      "name": "Generated Markdown matches the models",
+      "status": "pass",
+      "detail": "5 generated files are in sync with the models",
+      "problems": []
+    },
+    {
+      "id": "mermaid-structure",
+      "name": "Mermaid diagrams pass the structural check",
+      "status": "pass",
+      "detail": "13 diagram(s)",
+      "problems": []
+    },
+    {
+      "id": "mermaid-parser",
+      "name": "Mermaid diagrams parse with the Mermaid parser",
+      "status": "pass",
+      "detail": "13 diagram(s), mermaid 12.3.0",
+      "problems": []
+    }
+  ],
+  "negative_controls": [
+    {
+      "fixture": "good/minimal",
+      "expect_check": "none: this one must pass",
+      "status": "pass",
+      "seen": "no problems"
+    },
+    {
+      "fixture": "bad/01-fake-technique.yaml",
+      "expect_check": "attack",
+      "status": "pass",
+      "seen": "minimal: technique T9999: not in the ATT&CK 20.1 snapshot"
+    },
+    {
+      "fixture": "bad/02-retired-technique.yaml",
+      "expect_check": "attack",
+      "status": "pass",
+      "seen": "minimal: technique T1562.008: revoked or deprecated in ATT&CK 20.1"
+    },
+    {
+      "fixture": "bad/03-wrong-technique-name.yaml",
+      "expect_check": "attack",
+      "status": "pass",
+      "seen": "minimal: technique T1190: name is 'Drive-by Compromise', the snapshot says 'Exploit Public-Facing Application'"
+    },
+    {
+      "fixture": "bad/04-dangling-evidence.yaml",
+      "expect_check": "evidence",
+      "status": "pass",
+      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 17885e636ee1"
+    },
+    {
+      "fixture": "bad/05-evidence-text-missing.yaml",
+      "expect_check": "evidence",
+      "status": "pass",
+      "seen": "minimal: threat M-01: secure-app/README.md exists but does not contain: this sentence is not in the file 7f3a91"
+    },
+    {
+      "fixture": "bad/06-no-status.yaml",
+      "expect_check": "status",
+      "status": "pass",
+      "seen": "minimal: threat M-01: no status. Use one of mitigated, partial, gap, accepted"
+    },
+    {
+      "fixture": "bad/07-mitigation-without-evidence.yaml",
+      "expect_check": "status",
+      "status": "pass",
+      "seen": "minimal: threat M-01: mitigation #1 has no evidence pointer. Link it to a file or mark the threat as a gap"
+    },
+    {
+      "fixture": "bad/08-gap-without-finding.yaml",
+      "expect_check": "status",
+      "status": "pass",
+      "seen": "minimal: threat M-02: a gap must name the finding that proposes a change ('finding')"
+    },
+    {
+      "fixture": "bad/09-stride-not-applicable.yaml",
+      "expect_check": "stride",
+      "status": "pass",
+      "seen": "minimal: threat M-02: Spoofing does not apply to a store in STRIDE per element (allowed: T, R, I, D)"
+    },
+    {
+      "fixture": "bad/10-chain-stopped-by-a-gap.yaml",
+      "expect_check": "kill-chains",
+      "status": "pass",
+      "seen": "minimal: kill chain KC-M-1, exploitation: outcome 'stopped' points at M-02, whose status is 'gap' with 0 mitigation(s). A gap cannot stop anything"
+    },
+    {
+      "fixture": "bad/11-unknown-element.yaml",
+      "expect_check": "structure",
+      "status": "pass",
+      "seen": "minimal: threat M-01: element 'P9' is not an element or flow of this model"
+    },
+    {
+      "fixture": "bad/12-unranked-finding.yaml",
+      "expect_check": "findings",
+      "status": "pass",
+      "seen": "minimal: finding F-M-1: 'rank' must be a whole number (1 is the most serious)"
+    },
+    {
+      "fixture": "bad-diagram.mmd",
+      "expect_check": "mermaid-structure",
+      "status": "pass",
+      "seen": "line 4: unbalanced brackets"
+    },
+    {
+      "fixture": "bad-diagram.mmd",
+      "expect_check": "mermaid-parser",
+      "status": "pass",
+      "seen": "Parse error on line 4: ...  A -->|\"request\" B[(\"Store\""
+    }
+  ],
+  "skipped": []
+}

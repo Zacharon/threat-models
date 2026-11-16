@@ -1,0 +1,25 @@
+# The repositories that are modelled, and the exact commit each model was
+# written against. Every evidence pointer in models/*/model.yaml is read at
+# these commits by `python demo.py`.
+#
+# These repositories were not published when the models were written, so the
+# commit ids are from local clones. If a repository's history is rewritten
+# before it is published, change the id here and rerun `python demo.py`: any
+# pointer that no longer resolves is listed.
+#
+# url: set this to the repository's GitHub URL once it is public, for example
+#   url: https://github.com/OWNER/secure-app
+# and rerun `python demo.py`. Every evidence path in the generated tables then
+# becomes a link to that file at the pinned commit. While it is null the
+# paths are printed as text, because a link to an unpublished repository
+# would be dead.
+repos:
+  secure-app:
+    commit: 17885e636ee1e4370f425a50518b73b4178d8064
+    url: null
+  secure-pipeline:
+    commit: 7328499ab2f8c0bb4acd69ecd85714d0eb34160d
+    url: null
+  cloud-baseline:
+    commit: 3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1
+    url: null
