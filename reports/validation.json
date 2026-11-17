@@ -93,7 +93,7 @@
         "E": 4
       },
       "techniques": 9,
-      "evidence_pointers": 71,
+      "evidence_pointers": 72,
       "kill_chains": 2,
       "findings": 4,
       "elements": 11,
@@ -101,8 +101,8 @@
     }
   ],
   "evidence": {
-    "total": 246,
-    "resolved": 246,
+    "total": 247,
+    "resolved": 247,
     "skipped": 0,
     "failed": 0,
     "repos": {
@@ -117,7 +117,7 @@
         "commit_found": true
       },
       "secure-pipeline": {
-        "commit": "abf7b6a018893adf14d2d5dd277c2899a8f0f570",
+        "commit": "dfdd97b784303839d891ce23ab2e579155798a26",
         "present": true,
         "commit_found": true
       }
@@ -170,7 +170,7 @@
       "id": "evidence",
       "name": "Evidence pointers resolve at the recorded commits",
       "status": "pass",
-      "detail": "246 of 246 pointers resolved",
+      "detail": "247 of 247 pointers resolved",
       "problems": []
     },
     {

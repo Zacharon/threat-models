@@ -234,6 +234,15 @@ finding. What went wrong or needed correcting:
     2, F-CB-3's severity stays medium: it rated the value of the change to a
     document, and CB-12, the row that had become High, is now Medium (4) with
     the boundary.
+24. **I left a modelled README overclaiming after marking F-SP-1 partly
+    resolved.** secure-pipeline's gate policy section still said the gate
+    "cannot be weakened by a typo or a quiet edit" and that a dated exception
+    is "the only way past" a HIGH or CRITICAL finding, which F-SP-1's own
+    "what remains" contradicts. The soc2-evidence-map re-pin caught it, not
+    this repository. The README was corrected in secure-pipeline dfdd97b, the
+    pin moved there, and F-SP-1 now cites the corrected sentence (247 of 247
+    pointers). Its status stays partly resolved: the README now states the
+    limit, but the limit itself is unchanged.
 
 Things that are limits and not mistakes are in the README under "What this
 does not prove".

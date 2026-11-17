@@ -554,12 +554,15 @@ findings:
         CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy
         stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a
         pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change
-        (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied.
+        (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since
+        secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate
+        proof against "a quiet edit".
       evidence:
         - {repo: secure-pipeline, path: .github/CODEOWNERS, contains: "/tests/              @Zacharon"}
         - {repo: secure-pipeline, path: .github/rulesets/gate-code-owners.json, contains: '"require_code_owner_review": true'}
         - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_turning_off_code_owner_review_is_a_finding, label: test}
         - {repo: secure-pipeline, path: README.md, contains: the owner can bypass code-owner review on gate changes through a recorded}
+        - {repo: secure-pipeline, path: README.md, contains: changes the gate is judged by the gate as that pull request leaves it}
 
   - id: F-SP-2
     rank: 2

@@ -14,7 +14,7 @@ Verdict: **PASS**
 | ATT&CK ids exist in the pinned 20.1 snapshot, with the right names | PASS | 3 model(s) |
 | Kill chains have seven ordered stages and controls backed by threat rows | PASS | 3 model(s) |
 | Findings are complete, ranked and tied to threats | PASS | 3 model(s) |
-| Evidence pointers resolve at the recorded commits | PASS | 246 of 246 pointers resolved |
+| Evidence pointers resolve at the recorded commits | PASS | 247 of 247 pointers resolved |
 | Generated Markdown matches the models | PASS | 5 generated files are in sync with the models |
 | Mermaid diagrams pass the structural check | PASS | 13 diagram(s) |
 | Mermaid diagrams parse with the Mermaid parser | PASS | 13 diagram(s), mermaid 12.3.0 |
@@ -25,7 +25,7 @@ Verdict: **PASS**
 |---|---|---|---|
 | `cloud-baseline` | `fb91d61f5d9113507307f38243adf024aa579c46` | yes | yes |
 | `secure-app` | `6c8084b9e83f1a23c2ca8866a21d8309664451c4` | yes | yes |
-| `secure-pipeline` | `abf7b6a018893adf14d2d5dd277c2899a8f0f570` | yes | yes |
+| `secure-pipeline` | `dfdd97b784303839d891ce23ab2e579155798a26` | yes | yes |
 
 Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained commits since gives the same result. Whether each one is checked out at its pinned commit is printed by the run and not recorded here, so that this file does not change when another repository does.
 
