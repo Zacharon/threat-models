@@ -35,12 +35,12 @@ this was written, so evidence paths are printed as text, not links (see
 |---|---|---|---|---|---|---|---|---|---|---|
 | [cloud-baseline](models/cloud-baseline/README.md) | 16 | 3 | 11 | 1 | 1 | 5 | 15 | 2 | 84 | 6 |
 | [secure-app](models/secure-app/README.md) | 19 | 9 | 8 | 1 | 1 | 3 | 16 | 2 | 91 | 5 |
-| [secure-pipeline](models/secure-pipeline/README.md) | 14 | 3 | 8 | 1 | 2 | 4 | 9 | 2 | 71 | 4 |
-| **All** | 49 | 15 | 27 | 3 | 4 | 12 | 30 distinct | 6 | 246 | 15 |
+| [secure-pipeline](models/secure-pipeline/README.md) | 14 | 3 | 8 | 1 | 2 | 4 | 9 | 2 | 72 | 4 |
+| **All** | 49 | 15 | 27 | 3 | 4 | 12 | 30 distinct | 6 | 247 | 15 |
 
 ATT&CK version: Enterprise 20.1, 867 technique and sub-technique ids in the committed snapshot.
 
-Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 246 of 246 resolved, 0 failed, 0 skipped.
+Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 247 of 247 resolved, 0 failed, 0 skipped.
 <!-- END GENERATED: numbers -->
 
 These lines are written by `python demo.py` from the YAML. The count of
@@ -220,7 +220,7 @@ flowchart LR
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `abf7b6a01889`.
+14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `dfdd97b78430`.
 
 ```mermaid
 flowchart LR
@@ -334,7 +334,7 @@ that does not match the id.
 
 | # | Severity | Repository | Finding | Status at the pinned commit |
 |---|---|---|---|---|
-| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved. CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. |
+| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved. CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate proof against "a quiet edit". |
 | 2 | Medium | `secure-pipeline` | [F-SP-2](FINDINGS.md#f-sp-2): The workflow check does not notice a gate step that has been made non-blocking | Resolved. continue-on-error, a swallowed exit code and a job-level `if:` are findings, an allowlist now defines what the workflow may contain, and the insecure fixture carries all three so the negative control requires them. |
 | 3 | Medium | `secure-pipeline` | [F-SP-3](FINDINGS.md#f-sp-3): Nothing checks that the ruleset is live, and today it is not applied | Open. Still nothing reads the live rulesets. The repository's DIRECTION.md says this needs a token with admin read access that could not be tested there. The README now states it as a known limit and a next step, and neither ruleset is applied. |
 | 4 | Medium | `cloud-baseline` | [F-CB-1](FINDINGS.md#f-cb-1): The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly resolved. An optional admin lock now denies every bucket configuration action in a list classified against AWS's S3 service reference, plus deleting object versions and logs, to every identity not listed. What remains: it is off by default and the scanned example does not set it, so a default deployment still has the gap; uploads with a customer-provided key are not denied; none of it has been evaluated by AWS; and a wrong list is a lockout (CB-16, F-CB-6). |

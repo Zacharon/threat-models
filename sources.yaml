@@ -18,7 +18,7 @@ repos:
     commit: 6c8084b9e83f1a23c2ca8866a21d8309664451c4
     url: null
   secure-pipeline:
-    commit: abf7b6a018893adf14d2d5dd277c2899a8f0f570
+    commit: dfdd97b784303839d891ce23ab2e579155798a26
     url: null
   cloud-baseline:
     commit: fb91d61f5d9113507307f38243adf024aa579c46
