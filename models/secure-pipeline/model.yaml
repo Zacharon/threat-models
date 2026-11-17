@@ -100,14 +100,24 @@ threats:
     likelihood: 2
     impact: 3
     rationale: >-
-      It needs a change that gets merged: a collaborator's, or an outsider's that the maintainer merges without
+      It needs a change that gets merged: a collaborator's, or an outsider's that the maintainer approves without
       reading the diff under gate/. Once merged, every later run is judged by the weakened gate, so the control fails
-      silently and for good.
+      silently and for good. Code-owner review now stands in the way, but with one maintainer the owner is both the
+      reviewer and the person who bypasses the review (SP-14), so one precondition is still enough.
     status: partial
     mitigations:
-      - control: The policy loader refuses a policy that drops HIGH or CRITICAL, an unknown key, or a removed stage.
+      - control: The gate's own files (the workflow, gate/, security/, scripts/, tests/, the requirements files and the fixture) are owned in CODEOWNERS, and a separate ruleset requires code-owner review on them.
         evidence:
-          - {repo: secure-pipeline, path: tests/test_policy.py, contains: test_policy_that_drops_high_or_critical_is_refused, label: test}
+          - {repo: secure-pipeline, path: .github/CODEOWNERS, contains: "/gate/               @Zacharon"}
+          - {repo: secure-pipeline, path: .github/rulesets/gate-code-owners.json, contains: '"require_code_owner_review": true'}
+      - control: The policy stage fails if code-owner review is switched off or a file the gate reads has no owner, and the job summary names gate files a pull request touches.
+        evidence:
+          - {repo: secure-pipeline, path: gate/ruleset.py, contains: def check_code_owner_ruleset}
+          - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_turning_off_code_owner_review_is_a_finding, label: test}
+          - {repo: secure-pipeline, path: scripts/gate_changes.py}
+      - control: The policy loader refuses a policy that drops HIGH, CRITICAL or UNKNOWN, an unknown key, or a removed stage.
+        evidence:
+          - {repo: secure-pipeline, path: tests/test_policy.py, contains: test_policy_that_drops_high_critical_or_unknown_is_refused, label: test}
           - {repo: secure-pipeline, path: gate/policy.py}
       - control: A job the ruleset does not require, or a required check no job produces, is a finding.
         evidence:
@@ -117,9 +127,10 @@ threats:
         evidence:
           - {repo: secure-pipeline, path: tests/test_mutations.py, contains: test_adding_a_shell_call_fails_sast, label: test}
     residual: >-
-      Each of these checks lives in the tree the pull request controls. An edit to gate/engine.py, to a test, or to
-      the workflow's run line is judged by its own edited version. The ruleset asks for zero approvals and no code
-      owner review, so nothing but the person pressing merge stands between that edit and main.
+      The checks on a pull request still come from that pull request, so an edit to gate/engine.py or a test is
+      judged by its own edited version. Code-owner review is the control for that, and with one maintainer it is
+      bypassed on every gate change through a recorded merge (SP-14): a record, not a second person. Neither ruleset
+      is applied yet, so today none of this is enforced.
     finding: F-SP-1
 
   - id: SP-02
@@ -127,15 +138,27 @@ threats:
     element: P4
     stride: E
     attack: [T1685]
-    likelihood: 2
+    likelihood: 1
     impact: 3
     rationale: >-
-      It is a one-line workflow edit that reads as harmless, and GitHub documents that a job skipped by a condition
-      reports success. The result is the same as SP-01: findings stop blocking, with every check green.
-    status: gap
-    gap: >-
-      The workflow stage checks action pins, the permissions block and pull_request_target. It does not flag
-      continue-on-error, a trailing `|| true`, or an `if:` on a job whose check is required.
+      A one-line edit that makes a gate step non-blocking is now a finding. Getting one through unflagged means also
+      editing the allowlist in gate/workflow_guard.py, which is a change to the gate itself (SP-01). If it got
+      through, findings would stop blocking with every check green.
+    status: partial
+    mitigations:
+      - control: continue-on-error, a swallowed exit code such as `|| true`, and a job-level `if:` are findings of the workflow stage.
+        evidence:
+          - {repo: secure-pipeline, path: gate/scanners.py, contains: error-swallowed}
+          - {repo: secure-pipeline, path: gate/scanners.py, contains: job-level-if}
+          - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_pin_check_flags_steps_that_cannot_fail, label: test}
+          - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_job_level_if_is_flagged_and_step_level_if_is_not, label: test}
+      - control: An allowlist says what the gate's workflow may contain (jobs, steps, the exact gate command, actions at their commits, environment variables), and anything else is a finding.
+        evidence:
+          - {repo: secure-pipeline, path: gate/workflow_guard.py, contains: Allowlist for the workflow that runs the gate}
+    residual: >-
+      The allowlist reads the workflow's text and cannot see what a step does at run time. It lives in gate/, so a
+      pull request that edits the workflow and the allowlist together is caught only by code-owner review (SP-01,
+      SP-14).
     finding: F-SP-2
 
   - id: SP-03
@@ -151,8 +174,8 @@ threats:
     status: gap
     gap: >-
       Nothing reads the live ruleset. The committed file is validated against GitHub's schema and against the
-      workflow, but whether GitHub enforces it, or still enforces this version of it, is never checked. Today it is
-      not applied at all.
+      workflow, but whether GitHub enforces it, or still enforces this version of it, is never checked. Today
+      neither of the two rulesets is applied.
     finding: F-SP-3
 
   - id: SP-04
@@ -299,10 +322,13 @@ threats:
       - control: Path exclusions are limited to the insecure fixture by a test.
         evidence:
           - {repo: secure-pipeline, path: tests/test_policy.py, contains: test_the_only_path_exclusion_is_the_insecure_fixture, label: test}
+      - control: An inline ignore comment anywhere in the tree is a policy finding, and a vulnerability with no published fix fails the build instead of being only reported.
+        evidence:
+          - {repo: secure-pipeline, path: tests/test_bypasses.py, contains: test_inline_ignore_anywhere_in_the_tree_is_a_policy_finding, label: test}
+          - {repo: secure-pipeline, path: security/policy.toml, contains: 'unfixed = "fail"'}
     residual: >-
-      An exception's owner is free text and nobody else has to agree to it. Vulnerabilities with no published fix are
-      reported and do not fail the build, and anything placed under fixtures/insecure is not gated. The README states
-      the last two.
+      An exception's owner is free text and nobody else has to agree to it, although the exception file is now a
+      code-owned path. Anything placed under fixtures/insecure is not gated, which the README states.
     finding: F-SP-1
 
   - id: SP-10
@@ -323,7 +349,9 @@ threats:
           - {repo: secure-pipeline, path: tests/test_mutations.py, contains: test_committing_a_hardcoded_key_fails_secrets, label: test}
     residual: >-
       The scan runs on a pull request, after the push. On a public repository the secret has been published by then,
-      and blocking the merge does not unpublish it. Only rotating the secret fixes it, and nothing here says so.
+      and blocking the merge does not unpublish it. Only rotating the secret fixes it. The README now says to rotate
+      first, and that GitHub's push protection, on by default for personal accounts, blocks many provider-format
+      secrets before the push.
     finding: F-SP-4
 
   - id: SP-11
@@ -374,6 +402,32 @@ threats:
           - {repo: secure-pipeline, path: tests/test_exceptions.py, contains: test_missing_owner_unknown_stage_and_unknown_key_are_rejected, label: test}
     residual: The owner field accepts any text. It is not compared with the commit author or a reviewer.
     finding: F-SP-1
+
+  - id: SP-14
+    title: The admin bypass on the code-owner ruleset lets a gate change merge with no second review
+    element: P4
+    stride: E
+    attack: [T1078.004, T1685]
+    likelihood: 2
+    impact: 3
+    rationale: >-
+      Introduced by the fix for F-SP-1. With one maintainer every gate change merges through this bypass, so it is the
+      normal path, and a stolen admin session uses it the same way. It cannot skip the required checks, which live in
+      the other ruleset with no bypass.
+    status: accepted
+    accepted_because: >-
+      A pull request's author cannot approve it, so with one maintainer and no bypass a gate change could never merge.
+      The repository built that first and logs the lockout. The README states the bypass and what it does not cover.
+    mitigations:
+      - control: The bypass is for pull requests only, so each use is a recorded merge with the required checks still applied, and the policy stage fails if the bypass mode changes or the code-owner ruleset gains another rule.
+        evidence:
+          - {repo: secure-pipeline, path: .github/rulesets/gate-code-owners.json, contains: '"bypass_mode": "pull_request"'}
+          - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_code_owner_bypass_that_is_not_pull_request_only_is_a_finding, label: test}
+          - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_status_checks_moved_into_the_bypassable_ruleset_is_a_finding, label: test}
+    residual: >-
+      The bypass actor is the repository role with id 5. The README says that id comes from public ruleset exports,
+      not from GitHub's documentation. If it is wrong, the bypass goes to another role or to nobody, which shows up
+      only when the stored ruleset is checked after applying, as the README tells the owner to do.
 
 kill_chains:
   - id: KC-SP-1
@@ -427,11 +481,11 @@ kill_chains:
         attack: [T1593.003]
         outcome: proceeds
       - stage: weaponization
-        action: Prepare a branch with the unwanted change and one extra workflow line that makes the gate step non-blocking.
+        action: Prepare a branch with the unwanted change, a workflow line that makes the gate step non-blocking, and the matching edit to the allowlist in gate/workflow_guard.py.
         attack: [T1685]
-        outcome: proceeds
+        outcome: narrowed
         threat: SP-02
-        note: Nothing flags continue-on-error.
+        control: A non-blocking step is a finding unless the allowlist is edited too, and that file is code-owned.
       - stage: delivery
         action: Push the branch and open a pull request using a token stolen from the maintainer's machine.
         attack: [T1078.004]
@@ -445,10 +499,10 @@ kill_chains:
         threat: SP-01
         note: The checks are named by the ruleset and defined by the pull request.
       - stage: installation
-        action: Merge. The ruleset is satisfied by green checks and zero approvals.
+        action: Merge, using the admin bypass on the code-owner ruleset. The other ruleset is satisfied by green checks and zero approvals.
         outcome: narrowed
-        threat: SP-12
-        control: It has to be a pull request, so the change and the weakened workflow are on the record. Nothing stops the merge.
+        threat: SP-14
+        control: The bypass works only through a pull request merge, so the change, the weakened workflow and the bypass are on the record. Nothing stops the merge.
       - stage: command-and-control
         action: No channel is needed.
         outcome: not-applicable
@@ -461,8 +515,9 @@ kill_chains:
 holds_up:
   - Fork pull requests. The trigger, the read-only token, the absence of secrets and the lack of any cache leave an outsider's code with nothing to take (SP-07, KC-SP-1).
   - Token scope and script injection. Read-only by default, one narrow extra right, no event data in run lines, each asserted by a test (SP-08).
-  - Scanner installation. Hash-pinned downloads with no third-party scanner action, plus a negative control that fails when scanners go quiet (SP-05).
-  - Quiet suppressions. Inline comments and ignore files do not work, which closes the usual way findings disappear (SP-09).
+  - Scanner installation. Hash-pinned downloads with no third-party scanner action, no scanner run from inside the scanned tree, plus a negative control that fails when scanners go quiet (SP-05).
+  - Quiet suppressions. Inline comments and ignore files do not work, and an inline ignore anywhere in the tree is itself a finding (SP-09).
+  - Workflow edits. A step or job that cannot fail is caught by an allowlist of what the workflow may contain, not by a list of known tricks (SP-02).
 
 findings:
   - id: F-SP-1
@@ -493,6 +548,19 @@ findings:
       the README that this note is advice the same pull request could remove. State the limit in "Known limits": the
       gate cannot protect itself from a change to itself.
 
+    resolution:
+      status: partly-resolved
+      note: >-
+        CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy
+        stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a
+        pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change
+        (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied.
+      evidence:
+        - {repo: secure-pipeline, path: .github/CODEOWNERS, contains: "/tests/              @Zacharon"}
+        - {repo: secure-pipeline, path: .github/rulesets/gate-code-owners.json, contains: '"require_code_owner_review": true'}
+        - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_turning_off_code_owner_review_is_a_finding, label: test}
+        - {repo: secure-pipeline, path: README.md, contains: the owner can bypass code-owner review on gate changes through a recorded}
+
   - id: F-SP-2
     rank: 2
     severity: medium
@@ -515,6 +583,17 @@ findings:
       `|| true` or `|| :`, and for a job-level `if:` on any job whose name is a required check. Add all three to
       fixtures/insecure/.github/workflows/bad.yml and to expected.toml so the negative control proves the rule fires.
 
+    resolution:
+      status: resolved
+      note: >-
+        continue-on-error, a swallowed exit code and a job-level `if:` are findings, an allowlist now defines what the
+        workflow may contain, and the insecure fixture carries all three so the negative control requires them.
+      evidence:
+        - {repo: secure-pipeline, path: gate/scanners.py, contains: error-swallowed}
+        - {repo: secure-pipeline, path: gate/workflow_guard.py, contains: Allowlist for the workflow that runs the gate}
+        - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_job_level_if_is_flagged_and_step_level_if_is_not, label: test}
+        - {repo: secure-pipeline, path: fixtures/insecure/.github/workflows/bad.yml, contains: continue-on-error}
+
   - id: F-SP-3
     rank: 3
     severity: medium
@@ -522,7 +601,7 @@ findings:
     repos: [secure-pipeline]
     threats: [SP-03]
     evidence:
-      - {repo: secure-pipeline, path: README.md, contains: The ruleset is committed but NOT applied}
+      - {repo: secure-pipeline, path: README.md, contains: The rulesets are committed but NOT applied}
       - {repo: secure-pipeline, path: gate/ruleset.py, contains: def check_ruleset}
     known: >-
       Yes for "not applied": the README says so in bold and gives the command. Partly for drift: the scanner table
@@ -537,6 +616,15 @@ findings:
       `repos/OWNER/REPO/rulesets` and the ruleset by id with `gh api`, and fails if no active ruleset targets the
       default branch or if its rules differ from .github/rulesets/main.json. Check first what the read-only workflow
       token is allowed to see: GitHub may hide bypass_actors from it.
+
+    resolution:
+      status: open
+      note: >-
+        Still nothing reads the live rulesets. The repository's DIRECTION.md says this needs a token with admin read
+        access that could not be tested there. The README now states it as a known limit and a next step, and
+        neither ruleset is applied.
+      evidence:
+        - {repo: secure-pipeline, path: README.md, contains: The rulesets are committed but NOT applied}
 
   - id: F-SP-4
     rank: 13
@@ -557,3 +645,11 @@ findings:
       Add two lines to the README's scanner table or known limits: the secrets stage detects, it does not prevent,
       and a hit means rotate the secret first and clean history second. Add "confirm secret scanning push protection
       is on" to the list of steps for publishing.
+    resolution:
+      status: resolved
+      note: >-
+        The README now says to rotate a committed secret first and clean history second, and that GitHub's push
+        protection, on by default for personal accounts, blocks many provider-format secrets before the push.
+      evidence:
+        - {repo: secure-pipeline, path: README.md, contains: First rotate it with whoever issued it}
+        - {repo: secure-pipeline, path: README.md, contains: "GitHub's push protection, which is on by default for personal accounts,"}

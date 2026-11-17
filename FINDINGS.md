@@ -2,25 +2,27 @@
 
 # Findings
 
-Gaps that the modelling exposed in the modelled repositories, most serious first. None of these repositories was edited from here: each finding is a proposal for its owner. "Already known" says whether the repository's own documents admit the gap, because restating a limit the author already wrote down is not a discovery.
+Gaps that the modelling exposed in the modelled repositories, most serious first. None of these repositories was edited from here. Each finding was sent to the repository as a proposal, and its builders acted on most of them. "Status at the pinned commit" says what the commit in [sources.yaml](sources.yaml) shows, with the file that shows it, so a finding is only called resolved where the code or document can be read. "Already known" says whether the repository's documents admitted the gap when it was found, because restating a limit the author already wrote down is not a discovery.
 
 Severity is the author's judgement, reasoned in each entry. Nothing here was exploited: no finding has a proof of concept, and the ones about Netlify, GitHub and AWS behaviour rest on those platforms' documentation, not on a test against a live system.
 
-| # | Id | Severity | Repository | Finding |
-|---|---|---|---|---|
-| 1 | [F-SP-1](#f-sp-1) | High | `secure-pipeline` | A pull request that edits the gate is judged by its own edited gate, and merging needs no second person |
-| 2 | [F-SP-2](#f-sp-2) | Medium | `secure-pipeline` | The workflow check does not notice a gate step that has been made non-blocking |
-| 3 | [F-SP-3](#f-sp-3) | Medium | `secure-pipeline` | Nothing checks that the ruleset is live, and today it is not applied |
-| 4 | [F-CB-1](#f-cb-1) | Medium | `cloud-baseline` | The bucket policies do not protect the bucket's own configuration, its old versions or its logs |
-| 5 | [F-CB-2](#f-cb-2) | Medium | `cloud-baseline` | The data bucket's policy restricts transport, not who may read |
-| 6 | [F-SA-1](#f-sa-1) | Medium | `secure-app` | Draft and superseded deploys run their own function code against the production store |
-| 7 | [F-CB-3](#f-cb-3) | Medium | `cloud-baseline` | The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits |
-| 8 | [F-CB-4](#f-cb-4) | Medium | `cloud-baseline`, `secure-app` | Two of the three repositories have a CI gate and nothing that makes it block a merge |
-| 9 | [F-SA-2](#f-sa-2) | Low | `secure-app` | The deploy bundles the workstation's node_modules without reinstalling from the lockfile |
-| 10 | [F-CB-5](#f-cb-5) | Low | `cloud-baseline` | The reader role's trust policy has no conditions |
-| 11 | [F-SA-3](#f-sa-3) | Low | `secure-app` | A link whose key has one wrong character deletes the secret before the error is seen |
-| 12 | [F-SA-4](#f-sa-4) | Low | `secure-app` | Filling the storage cap closes intake for up to seven days, and there is no selective purge |
-| 13 | [F-SP-4](#f-sp-4) | Low | `secure-pipeline` | The secrets stage finds a committed secret after it is public, and the documents do not say what to do then |
+| # | Id | Severity | Repository | Finding | Status at the pinned commit |
+|---|---|---|---|---|---|
+| 1 | [F-SP-1](#f-sp-1) | High | `secure-pipeline` | A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved |
+| 2 | [F-SP-2](#f-sp-2) | Medium | `secure-pipeline` | The workflow check does not notice a gate step that has been made non-blocking | Resolved |
+| 3 | [F-SP-3](#f-sp-3) | Medium | `secure-pipeline` | Nothing checks that the ruleset is live, and today it is not applied | Open |
+| 4 | [F-CB-1](#f-cb-1) | Medium | `cloud-baseline` | The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly resolved |
+| 5 | [F-CB-2](#f-cb-2) | Medium | `cloud-baseline` | The data bucket's policy restricts transport, not who may read | Open |
+| 6 | [F-SA-1](#f-sa-1) | Medium | `secure-app` | Draft and superseded deploys run their own function code against the production store | Partly resolved |
+| 7 | [F-CB-3](#f-cb-3) | Medium | `cloud-baseline` | The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits | Resolved |
+| 8 | [F-CB-4](#f-cb-4) | Medium | `cloud-baseline`, `secure-app` | Two of the three repositories have a CI gate and nothing that makes it block a merge | Partly resolved |
+| 9 | [F-SA-2](#f-sa-2) | Low | `secure-app` | The deploy bundles the workstation's node_modules without reinstalling from the lockfile | Resolved |
+| 10 | [F-CB-5](#f-cb-5) | Low | `cloud-baseline` | The reader role's trust policy has no conditions | Partly resolved |
+| 11 | [F-SA-3](#f-sa-3) | Low | `secure-app` | A link whose key has one wrong character deletes the secret before the error is seen | Resolved |
+| 12 | [F-SA-4](#f-sa-4) | Low | `secure-app` | Filling the storage cap closes intake for up to seven days, and there is no selective purge | Partly resolved |
+| 13 | [F-SP-4](#f-sp-4) | Low | `secure-pipeline` | The secrets stage finds a committed secret after it is public, and the documents do not say what to do then | Resolved |
+| 14 | [F-SA-5](#f-sa-5) | Low | `secure-app` | A function that gets no deploy context falls back to the preview store, and nothing on a deployed site would show it | Open |
+| 15 | [F-CB-6](#f-cb-6) | Low | `cloud-baseline` | Nothing checks that the role running Terraform is in the admin list before the lock is applied | Open |
 
 ## F-SP-1
 
@@ -30,7 +32,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-pipeline`
 - Threat rows: SP-01, SP-09, SP-13 in [models/secure-pipeline](models/secure-pipeline/README.md)
 - Where it can be seen: `secure-pipeline/.github/rulesets/main.json`, `secure-pipeline/.github/rulesets/main.json`, `secure-pipeline/.github/workflows/security-gate.yml`
-- Already known: Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull request can change and still pass, and it describes the policy checks as protection against "a quiet edit".
+- Already known when found: Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull request can change and still pass, and it describes the policy checks as protection against "a quiet edit".
+- Status at the pinned commit: **Partly resolved.** CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied.
+- What shows it: `secure-pipeline/.github/CODEOWNERS`, `secure-pipeline/.github/rulesets/gate-code-owners.json`, `secure-pipeline/tests/test_workflow_and_ruleset.py` (test), `secure-pipeline/README.md`
 
 **Why this severity.** High. The repository's claim is that risky code cannot reach main. Every check that enforces it (the workflow, gate/, the tests, policy.toml, exceptions.toml, tools.toml) is read from the pull request being judged. One merged pull request that edits any of them turns the control off for every later change, with green checks throughout. For a solo repository the person who can do this is the owner or whoever holds the owner's token, which is why this is a design limit to state plainly, not a bug to patch.
 
@@ -44,7 +48,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-pipeline`
 - Threat rows: SP-02 in [models/secure-pipeline](models/secure-pipeline/README.md)
 - Where it can be seen: `secure-pipeline/gate/scanners.py`, `secure-pipeline/fixtures/insecure/.github/workflows/bad.yml`
-- Already known: No. The README lists what the workflow stage checks (pins, permissions, pull_request_target) and calls the checks "small and line-based", but does not name this hole.
+- Already known when found: No. The README lists what the workflow stage checks (pins, permissions, pull_request_target) and calls the checks "small and line-based", but does not name this hole.
+- Status at the pinned commit: **Resolved.** continue-on-error, a swallowed exit code and a job-level `if:` are findings, an allowlist now defines what the workflow may contain, and the insecure fixture carries all three so the negative control requires them.
+- What shows it: `secure-pipeline/gate/scanners.py`, `secure-pipeline/gate/workflow_guard.py`, `secure-pipeline/tests/test_workflow_and_ruleset.py` (test), `secure-pipeline/fixtures/insecure/.github/workflows/bad.yml`
 
 **Why this severity.** Medium. Adding `continue-on-error: true` to the "Run the gate" step, or `\|\| true` to its command, makes every finding non-blocking while the check stays green. GitHub also reports a job skipped by an `if:` as successful, which affects the three jobs that are not in the matrix. It is a specific case of F-SP-1, ranked separately because it is one line, looks harmless in a diff, and can be closed with a rule and a fixture.
 
@@ -58,7 +64,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-pipeline`
 - Threat rows: SP-03 in [models/secure-pipeline](models/secure-pipeline/README.md)
 - Where it can be seen: `secure-pipeline/README.md`, `secure-pipeline/gate/ruleset.py`
-- Already known: Yes for "not applied": the README says so in bold and gives the command. Partly for drift: the scanner table says the policy stage does not know whether the ruleset is applied, but no check or next step addresses it.
+- Already known when found: Yes for "not applied": the README says so in bold and gives the command. Partly for drift: the scanner table says the policy stage does not know whether the ruleset is applied, but no check or next step addresses it.
+- Status at the pinned commit: **Open.** Still nothing reads the live rulesets. The repository's DIRECTION.md says this needs a token with admin read access that could not be tested there. The README now states it as a known limit and a next step, and neither ruleset is applied.
+- What shows it: `secure-pipeline/README.md`
 
 **Why this severity.** Medium. Until the ruleset is applied, a red gate blocks nothing. After it is applied, an admin can disable or edit it in settings and the committed file, its schema check and its tests all keep passing. The gate would be advice again and the repository would not show it.
 
@@ -72,7 +80,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `cloud-baseline`
 - Threat rows: CB-05, CB-06, CB-07 in [models/cloud-baseline](models/cloud-baseline/README.md)
 - Where it can be seen: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/README.md`
-- Already known: Partly. The README lists object lock, replication, CloudTrail and drift detection as not included. It does not say that any identity in the account with S3 permissions can remove the controls the module does include.
+- Already known when found: Partly. The README lists object lock, replication, CloudTrail and drift detection as not included. It does not say that any identity in the account with S3 permissions can remove the controls the module does include.
+- Status at the pinned commit: **Partly resolved.** An optional admin lock now denies every bucket configuration action in a list classified against AWS's S3 service reference, plus deleting object versions and logs, to every identity not listed. What remains: it is off by default and the scanned example does not set it, so a default deployment still has the gap; uploads with a customer-provided key are not denied; none of it has been evaluated by AWS; and a wrong list is a lockout (CB-16, F-CB-6).
+- What shows it: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test), `cloud-baseline/README.md`
 
 **Why this severity.** Medium. Each control the module sets is undone by one API call from any identity whose own policy allows it: DeleteBucketPolicy, PutPublicAccessBlock, PutBucketVersioning, PutBucketLogging, PutLifecycleConfiguration. Deleting old versions or expiring them by lifecycle rule defeats versioning, and deleting log objects defeats logging. It is not high because it needs credentials inside the account, and the module's scope is one bucket, not the account. Not tested: nothing has been applied.
 
@@ -86,7 +96,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `cloud-baseline`
 - Threat rows: CB-04 in [models/cloud-baseline](models/cloud-baseline/README.md)
 - Where it can be seen: `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl`, `cloud-baseline/modules/secure-bucket/iam.tf`
-- Already known: No. The README describes the reader role as least privilege, which is true of the role. It does not say that the role is not the only way to the data.
+- Already known when found: No. The README describes the reader role as least privilege, which is true of the role. It does not say that the role is not the only way to the data.
+- Status at the pinned commit: **Open.** Not built. The README's known limits now say it plainly: any identity in the account with broad S3 read in its own policy can read the bucket, and the admin lock's pattern would extend to reads.
+- What shows it: `cloud-baseline/README.md`
 
 **Why this severity.** Medium. In one AWS account, an identity policy that allows S3 actions is enough to use a bucket whose policy does not deny it. The module builds a narrow reader role and then leaves the bucket open to every other identity with a broad S3 grant, which is a common thing for a role to have. It needs credentials in the account, so it is not high.
 
@@ -100,7 +112,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-app`
 - Threat rows: SA-03 in [models/secure-app](models/secure-app/README.md)
 - Where it can be seen: `secure-app/netlify/functions/reveal.mjs`, `secure-app/docs/deploy.md`, `secure-app/docs/deploy.md`
-- Already known: No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security conclusion from it. The app's threat model has no row for it.
+- Already known when found: No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security conclusion from it. The app's threat model has no row for it.
+- Status at the pinned commit: **Partly resolved.** Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has been observed on Netlify, and the fallback added a smaller gap (F-SA-5).
+- What shows it: `secure-app/src/server/store.js`, `secure-app/test/policy.test.js` (test), `secure-app/docs/operations.md`, `secure-app/docs/deploy.md`
 
 **Why this severity.** Medium. Netlify's Blobs documentation says a getStore namespace is shared across all deploys of a site, and its deploy documentation says every deploy keeps a permalink whose content never changes. So (1) after a security fix to a function, the unfixed function is still reachable at the old permalink and still acts on live data, (2) the rate limit is keyed on address and domain, so each deploy host is likely a fresh budget for the same attacker, and (3) if the owner takes the guide's "deploy from GitHub" alternative with Deploy Previews on, a pull request's function code would run against production data. The data is ciphertext, so the impact is destroyed or burned secrets and a closed intake, not disclosure. Not verified on a deployment: the app is not deployed.
 
@@ -114,7 +128,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `cloud-baseline`
 - Threat rows: CB-11, CB-12, CB-13 in [models/cloud-baseline](models/cloud-baseline/README.md)
 - Where it can be seen: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/iam.tf`
-- Already known: Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The branch restriction and the permissions boundary are not mentioned.
+- Already known when found: Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The branch restriction and the permissions boundary are not mentioned.
+- Status at the pinned commit: **Resolved.** docs/deploy-with-oidc.md now limits the production environment to main with a deployment-branch policy and a ref check in the job, scans the saved plan and applies that same file, and requires a permissions boundary on the deploy role and on every role it creates; the module gained reader_permissions_boundary_arn for that. It is documentation, as it was: nothing is wired up or evaluated by AWS, and its plan scan lacks one check demo.py adds.
+- What shows it: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/variables.tf`
 
 **Why this severity.** Medium. It is a document, so nothing is exposed today. It is the pattern a reader would copy, and it has three holes. GitHub's documentation says the token subject carries the environment and not the branch when a job uses an environment, so the trust policy shown accepts a run of an edited workflow from any branch once a reviewer approves it. The plan that is applied comes from a variable file the gate never sees. And a deploy role that may edit one IAM role and one policy can write any permission into them.
 
@@ -128,7 +144,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `cloud-baseline`, `secure-app`
 - Threat rows: CB-09 in [models/cloud-baseline](models/cloud-baseline/README.md)
 - Where it can be seen: `cloud-baseline/.github/workflows/ci.yml`, `secure-app/.github/workflows/ci.yml`, `secure-pipeline/.github/rulesets/main.json`
-- Already known: No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains why a gate without it is advice.
+- Already known when found: No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains why a gate without it is advice.
+- Status at the pinned commit: **Partly resolved.** Both repositories now commit a branch ruleset with no bypass actors that requires their CI job, each with a check that the required name matches the workflow. Neither ruleset is applied, so today a red check still blocks nothing.
+- What shows it: `cloud-baseline/.github/rulesets/main.json`, `cloud-baseline/tests/test_workflow.py` (test), `secure-app/.github/rulesets/main.json`
 
 **Why this severity.** Medium. In cloud-baseline and secure-app a failing check is a red mark on a pull request that can still be merged, and a direct push to main lands first and is checked afterwards: the push runs CI, and a failure then reports a problem that is already on main. secure-pipeline already solved this, so the gap is one of consistency across the portfolio. It is not high because both repositories have one maintainer and neither deploys from CI.
 
@@ -142,7 +160,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-app`
 - Threat rows: SA-02, SA-18 in [models/secure-app](models/secure-app/README.md)
 - Where it can be seen: `secure-app/scripts/deploy.mjs`, `secure-app/docs/deploy.md`
-- Already known: No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them.
+- Already known when found: No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them.
+- Status at the pinned commit: **Resolved.** A confirmed deploy reinstalls node_modules from the lockfile with `npm ci --ignore-scripts`, then runs the tests and checks, then deploys. That path has not been run, and the deploy is still from the workstation rather than from a commit CI passed.
+- What shows it: `secure-app/scripts/deploy.mjs`, `secure-app/docs/deploy.md`
 
 **Why this severity.** Low. Exploiting it needs a tampered or stale install on the owner's machine at deploy time, and an attacker with that much access has easier options. It is listed because it is a real difference between what is audited (the lockfile, in CI) and what is shipped (whatever is installed locally), and the fix is one line.
 
@@ -156,7 +176,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `cloud-baseline`
 - Threat rows: CB-03 in [models/cloud-baseline](models/cloud-baseline/README.md)
 - Where it can be seen: `cloud-baseline/modules/secure-bucket/iam.tf`, `cloud-baseline/modules/secure-bucket/variables.tf`
-- Already known: No. The variable description and the tests cover wildcards and account roots only.
+- Already known when found: No. The variable description and the tests cover wildcards and account roots only.
+- Status at the pinned commit: **Partly resolved.** A principal in another account is now rejected unless reader_external_id is set, and the trust policy then requires it. MFA and session-name conditions are described in the README, not built.
+- What shows it: `cloud-baseline/modules/secure-bucket/tests/input_validation.tftest.hcl` (terraform test), `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test), `cloud-baseline/modules/secure-bucket/iam.tf`
 
 **Why this severity.** Low. The principals are named, which is the control that matters most, and a careful caller passes only roles. What is missing is defence in depth for the cases the validation allows: an IAM user with long-lived keys and no MFA, a role in someone else's account, and several people sharing one trusted role.
 
@@ -170,7 +192,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-app`
 - Threat rows: SA-12 in [models/secure-app](models/secure-app/README.md)
 - Where it can be seen: `secure-app/public/js/limits.js`, `secure-app/public/js/reveal-page.js`, `secure-app/docs/threat-model.md`
-- Already known: Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's threat model marks "a truncated or mistyped link burns the secret" as Mitigated.
+- Already known when found: Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's threat model marks "a truncated or mistyped link burns the secret" as Mitigated.
+- Status at the pinned commit: **Resolved.** The fix took a different route from the checksum suggested here, and a better one. The page derives a verifier from the key with HKDF under its own label, the server stores only its SHA-256 and compares in constant time before claiming anything, so a wrong key gets the same 404 and burns nothing. The app's threat model now explains why its earlier "Mitigated" for T18 covered truncation only.
+- What shows it: `secure-app/public/js/crypto.js`, `secure-app/src/server/handlers.js`, `secure-app/test/pages.test.js` (test), `secure-app/docs/threat-model.md`
 
 **Why this severity.** Low. Links are copied, so damage that keeps the length is rare, and the loss is one secret that the sender can send again. It is listed because the app's own document claims more than the code does.
 
@@ -184,7 +208,9 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-app`
 - Threat rows: SA-09 in [models/secure-app](models/secure-app/README.md)
 - Where it can be seen: `secure-app/src/server/store.js`, `secure-app/netlify/functions/create.mjs`, `secure-app/docs/operations.md`, `secure-app/docs/operations.md`
-- Already known: Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk.
+- Already known when found: Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk.
+- Status at the pinned commit: **Partly resolved.** scripts/purge.mjs deletes stored secrets whose expiry falls in a chosen range, never claim markers, and prints a plan unless confirmed. docs/operations.md documents it with its cost: it also deletes real unread secrets in that range. What remains: its Netlify CLI calls have not been run and the JSON it parses has not been seen, and the seven-day lifetime is still accepted when the store is near the threshold.
+- What shows it: `secure-app/scripts/purge.mjs`, `secure-app/test/handlers.test.js` (test), `secure-app/docs/operations.md`
 
 **Why this severity.** Low. No secret is exposed and the service is a demonstration. But the cost to the attacker is one hour from nine addresses, and it can be repeated. The owner then chooses between an outage as long as the longest lifetime and emptying the store by hand, which destroys every real unread secret along with the junk.
 
@@ -198,8 +224,40 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Repository: `secure-pipeline`
 - Threat rows: SP-10 in [models/secure-pipeline](models/secure-pipeline/README.md)
 - Where it can be seen: `secure-pipeline/gate/scanners.py`, `secure-pipeline/README.md`
-- Already known: No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is.
+- Already known when found: No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is.
+- Status at the pinned commit: **Resolved.** The README now says to rotate a committed secret first and clean history second, and that GitHub's push protection, on by default for personal accounts, blocks many provider-format secrets before the push.
+- What shows it: `secure-pipeline/README.md`, `secure-pipeline/README.md`
 
 **Why this severity.** Low. The repository holds no secrets and the scan works as designed. The gap is in what a reader takes from a red secrets check: on a public repository the secret was exposed at push time, and blocking the merge does not change that.
 
 **Suggested change.** Add two lines to the README's scanner table or known limits: the secrets stage detects, it does not prevent, and a hit means rotate the secret first and clean history second. Add "confirm secret scanning push protection is on" to the list of steps for publishing.
+
+## F-SA-5
+
+**A function that gets no deploy context falls back to the preview store, and nothing on a deployed site would show it**
+
+- Severity: Low
+- Repository: `secure-app`
+- Threat rows: SA-19 in [models/secure-app](models/secure-app/README.md)
+- Where it can be seen: `secure-app/netlify/functions/sweep.mjs`, `secure-app/src/server/store.js`
+- Already known when found: Partly. The README lists as unverified that drafts and previews really get a non-production context. The other half, a production function or the scheduled sweep getting no context, is not mentioned.
+- Status at the pinned commit: **Open.** Found by modelling the pinned commit. Not yet sent to the repository.
+
+**Why this severity.** Low. Introduced by the fix for F-SA-1. Nothing is disclosed and reads stay correct, because every read checks expiry itself. The failure would be silent: expired ciphertexts pile up and the intake threshold never closes, or previews and production share data again. Whether Netlify passes the context to scheduled functions is not documented on its functions API page, so this may never happen. It is listed because nothing would notice if it did.
+
+**Suggested change.** Add the store name to the fields in src/server/log.js and log it in `sweep_done` and the create and reveal events, so the first look at the function log after a deploy shows which store each function used. Add that look to the after-deploy steps in docs/deploy.md. Consider making the sweep refuse to run, with a `sweep_failed` event, when the context is missing on a published deploy, instead of sweeping the other store.
+
+## F-CB-6
+
+**Nothing checks that the role running Terraform is in the admin list before the lock is applied**
+
+- Severity: Low
+- Repository: `cloud-baseline`
+- Threat rows: CB-16 in [models/cloud-baseline](models/cloud-baseline/README.md)
+- Where it can be seen: `cloud-baseline/README.md`, `cloud-baseline/modules/secure-bucket/variables.tf`
+- Already known when found: Yes, as a warning. The README says the role running Terraform must be listed or its next apply fails, and gives the root-user recovery. Nothing enforces it.
+- Status at the pinned commit: **Open.** Found by modelling the pinned commit. Not yet sent to the repository.
+
+**Why this severity.** Low. Introduced by the fix for F-CB-1, opt-in, no data is lost, and the recovery is documented. It is listed because the failure is easy to cause and is found at the worst moment, after the policy is live.
+
+**Suggested change.** When admin_role_arns is set, read the caller with data "aws_caller_identity" and data "aws_iam_session_context", and add a precondition on the bucket policy that the caller's issuer ARN is in the list, so the plan fails before the lock is applied. The offline plan has no real caller, so the check would need to be skipped there, and that skip stated. Check both data sources against the AWS provider documentation first.

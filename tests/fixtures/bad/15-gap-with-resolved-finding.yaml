@@ -1,0 +1,4 @@
+description: A threat stays a gap while its finding is marked resolved.
+expect: {check: status, message: "but its finding F-M-1 is resolved"}
+changes:
+  - {set: [findings, 0, resolution], value: {status: resolved, note: Fixed., evidence: [{repo: secure-app, path: README.md}]}}

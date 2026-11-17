@@ -63,6 +63,10 @@ CONTROL_OUTCOMES = ("narrowed", "detected", "stopped")
 
 SEVERITIES = ("high", "medium", "low")
 
+# What the modelled repository shows about a finding at the pinned commit.
+RESOLUTIONS = ("resolved", "partly-resolved", "open")
+RESOLUTION_LABELS = {"resolved": "Resolved", "partly-resolved": "Partly resolved", "open": "Open"}
+
 
 def risk(likelihood: int, impact: int) -> tuple[int, str]:
     """Score and band for a 1-3 likelihood and a 1-3 impact."""

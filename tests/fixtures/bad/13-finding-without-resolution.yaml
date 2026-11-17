@@ -1,0 +1,4 @@
+description: A finding says nothing about whether the repository acted on it.
+expect: {check: findings, message: "'resolution' must have a status"}
+changes:
+  - {delete: [findings, 0, resolution]}

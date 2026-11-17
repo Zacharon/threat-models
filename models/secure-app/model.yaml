@@ -163,17 +163,21 @@ threats:
     rationale: >-
       It needs a stale or tampered local install at the moment of a deploy. If that happens the reveal function,
       which handles every ciphertext, is not the code that was audited.
-    status: partial
+    status: mitigated
     mitigations:
-      - control: The deploy script refuses to run with uncommitted changes and runs the tests and security checks first.
+      - control: A confirmed deploy reinstalls node_modules exactly from the lockfile without install scripts, then runs the tests and security checks, then deploys.
+        evidence:
+          - {repo: secure-app, path: scripts/deploy.mjs, contains: '"npm ci --ignore-scripts"'}
+          - {repo: secure-app, path: docs/deploy.md, contains: npm ci --ignore-scripts}
+      - control: The deploy script refuses to run with uncommitted changes.
         evidence:
           - {repo: secure-app, path: scripts/deploy.mjs, contains: working tree committed}
       - control: CI installs exactly the lockfile, without install scripts, and audits it.
         evidence:
           - {repo: secure-app, path: .github/workflows/ci.yml, contains: npm ci --ignore-scripts}
     residual: >-
-      node_modules is git-ignored, so "working tree committed" says nothing about it. The deploy does not reinstall
-      from the lockfile and is not tied to a commit that CI passed.
+      The deploy still runs on the workstation and is not tied to a commit that CI passed. The confirmed deploy path
+      has not been run, because nothing has been deployed.
     finding: F-SA-2
 
   - id: SA-03
@@ -181,16 +185,29 @@ threats:
     element: P6
     stride: E
     attack: [T1648, T1485]
-    likelihood: 2
+    likelihood: 1
     impact: 2
     rationale: >-
       Netlify's documentation says a site-wide store is shared by all deploys and that each deploy keeps a permalink.
-      Old or draft function code can therefore reach live data. The data is ciphertext, so the damage is destroyed or
-      burned secrets and a closed intake, not disclosure.
-    status: gap
-    gap: >-
-      The functions open a site-wide store by a fixed name, the deploy guide tells the owner to test a draft deploy,
-      and nothing removes superseded deploys after a security fix.
+      Drafts and previews now get their own store, so what remains needs an earlier production deploy that carries a
+      flaw and was not deleted. The data is ciphertext, so the damage is destroyed or burned secrets and a closed
+      intake, not disclosure.
+    status: partial
+    mitigations:
+      - control: Each function picks its store from the deploy context Netlify passes it. Only "production" gets the production store; anything else, including a missing context, gets a separate one.
+        evidence:
+          - {repo: secure-app, path: src/server/store.js, contains: export function storeNameForContext}
+          - {repo: secure-app, path: test/policy.test.js, contains: only the production deploy context uses the production store, label: test}
+          - {repo: secure-app, path: reports/security-checks.md, contains: keep previews off the production store, label: check SC-17}
+      - control: The procedure after a fix is to delete every earlier deploy that carries the flaw, and live-check asks an old permalink whether its API still answers.
+        evidence:
+          - {repo: secure-app, path: docs/operations.md, contains: Delete every earlier deploy that carries the flaw}
+          - {repo: secure-app, path: scripts/live-check.mjs, contains: previous deploy}
+    residual: >-
+      An earlier production deploy still reports "production" from its permalink and reaches the live store until the
+      owner deletes it. That is a procedure, not a control, and the probe that reports it has not run against a
+      deploy. Each permalink is also a separate domain for the per-IP rate limit. The deploy context comes from
+      Netlify and has not been observed, and the fallback when it is missing is SA-19.
     finding: F-SA-1
 
   - id: SA-04
@@ -235,6 +252,10 @@ threats:
         evidence:
           - {repo: secure-app, path: src/server/store.js, contains: "!== nonce"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-02, label: check SC-02}
+      - control: After winning the claim the reader reads the ciphertext again, and expiry is decided after the last store call, so a reader that stalled past another read or past the expiry gets nothing.
+        evidence:
+          - {repo: secure-app, path: src/server/store.js, contains: "Third gate: the ciphertext must still be stored after our claim"}
+          - {repo: secure-app, path: reports/security-checks.md, contains: A reader paused past expiry cannot win a second time, label: check SC-21}
       - control: A probe measures how many simultaneous readers win against the local Blobs server.
         evidence:
           - {repo: secure-app, path: scripts/race-probe.mjs}
@@ -256,7 +277,7 @@ threats:
     mitigations:
       - control: The browser encrypts before sending, and only the ciphertext, IV and lifetime are in the request.
         evidence:
-          - {repo: secure-app, path: public/js/api.js, contains: "{ v, ciphertext, iv, ttl }"}
+          - {repo: secure-app, path: public/js/api.js, contains: "{ v, ciphertext, iv, ttl, verifierHash }"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-09, label: check SC-09}
       - control: The key is placed only in the link fragment, which browsers do not send.
         evidence:
@@ -316,9 +337,9 @@ threats:
     likelihood: 3
     impact: 2
     rationale: >-
-      Any anonymous client can do it with a short script. The cap is 5,000 and the limit is 10 creates a minute per
-      address, so 5,000 / (10 x 60) = 8.3: nine addresses fill it within the hour between sweeps. Secrets are not
-      exposed, but nobody can create one.
+      Any anonymous client can do it with a short script. The intake threshold is 5,000 and the limit is 10 creates a
+      minute per address, so 5,000 / (10 x 60) = 8.3: nine addresses reach it within the hour between sweeps. Secrets
+      are not exposed, but nobody can create one.
     status: partial
     mitigations:
       - control: Every stored record has one fixed size, so a request cannot store more than its share.
@@ -327,16 +348,20 @@ threats:
       - control: Creates are limited per client address.
         evidence:
           - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
-      - control: An hourly sweep deletes what expired and closes intake at a cap. The owner can close it by hand.
+      - control: An hourly sweep deletes what expired and closes intake at a threshold. The owner can close it by hand, with a switch the sweep never touches.
         evidence:
-          - {repo: secure-app, path: src/server/store.js, contains: "maxStoredSecrets: 5000"}
-          - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:set secrets meta/intake closed"}
+          - {repo: secure-app, path: src/server/store.js, contains: "intakeThreshold: 5000"}
+          - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:set secrets meta/closed yes"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-16, label: check SC-16}
+      - control: An owner purge deletes stored secrets whose expiry falls in a chosen range, never claim markers, and only prints a plan unless confirmed.
+        evidence:
+          - {repo: secure-app, path: scripts/purge.mjs, contains: "Owner's purge: delete stored secrets whose expiry falls in a range"}
+          - {repo: secure-app, path: test/handlers.test.js, contains: purge selects stored secrets by expiry range and never claim markers, label: test}
     residual: >-
-      The cap turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps intake
-      closed until it expires. There is no selective purge command. The manual route in docs/operations.md, listing
-      the store and deleting keys, does not tell junk from real secrets, so it destroys unread secrets with the junk. The cap is checked hourly, so the store can
-      overshoot it between sweeps.
+      The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps
+      intake closed until it expires or the owner purges it, and a purge also deletes real users' unread secrets in
+      the chosen range. The purge's Netlify CLI calls have not been run. The threshold is checked hourly, so the
+      store can overshoot it between sweeps.
     finding: F-SA-4
 
   - id: SA-10
@@ -376,18 +401,20 @@ threats:
     element: P2
     stride: D
     likelihood: 1
-    impact: 2
+    impact: 1
     rationale: >-
-      Links are pasted, not typed, so same-length corruption is rare. When it happens the secret is deleted and
-      cannot be recovered.
-    status: partial
+      Links are pasted, not typed, so same-length corruption is rare. When it happens the server now refuses without
+      claiming anything, so the link fails and the secret stays unread for a corrected link.
+    status: mitigated
     mitigations:
       - control: The page checks the shape of the whole fragment before any request, so a truncated link asks the server for nothing.
         evidence:
           - {repo: secure-app, path: public/js/crypto.js, contains: FRAGMENT_PATTERN.exec}
-    residual: >-
-      The check is on length and alphabet. A key with one wrong character has the right shape, so the page fetches
-      and deletes the secret and only then fails to decrypt it.
+      - control: The page sends a verifier derived from the key, and the server compares its hash with the stored one before it claims anything, so a wrong key burns nothing.
+        evidence:
+          - {repo: secure-app, path: public/js/crypto.js, contains: export async function redemptionProof}
+          - {repo: secure-app, path: src/server/handlers.js, contains: "verifierMatches(verifier, stored.verifierHash)"}
+          - {repo: secure-app, path: test/pages.test.js, contains: a mistyped key is refused by the server and does not burn the secret, label: test}
     finding: F-SA-3
 
   - id: SA-13
@@ -396,7 +423,9 @@ threats:
     stride: S
     likelihood: 1
     impact: 2
-    rationale: The id has 128 random bits, each guess is rate limited, and a hit would yield ciphertext without a key.
+    rationale: >-
+      The id has 128 random bits, each guess is rate limited, and a hit would yield nothing: a reveal now also needs
+      the verifier derived from the key.
     status: mitigated
     mitigations:
       - control: Ids come from the platform CSPRNG, and an id that is expired or could not have been issued is refused before the store is read.
@@ -406,6 +435,10 @@ threats:
       - control: Unknown, expired and already-read ids get the same answer.
         evidence:
           - {repo: secure-app, path: src/server/handlers.js, contains: 'RequestError("not_found")'}
+      - control: Knowing the id alone cannot burn a secret, because nothing is claimed without the right verifier.
+        evidence:
+          - {repo: secure-app, path: reports/security-checks.md, contains: Knowing the id alone cannot burn a secret, label: check SC-22}
+          - {repo: secure-app, path: src/server/handlers.js, contains: "timingSafeEqual(presented, expected)"}
 
   - id: SA-14
     title: A malformed or oversized request reaches code that does not expect it
@@ -502,6 +535,25 @@ threats:
       the repository and its pull requests to the deploy path.
     finding: F-SA-2
 
+  - id: SA-19
+    title: A production function, or the hourly sweep, gets no deploy context and silently uses the non-production store
+    element: P7
+    stride: D
+    likelihood: 1
+    impact: 2
+    rationale: >-
+      Introduced by the fix for F-SA-1. Every function falls back to the non-production store when
+      context.deploy.context is missing. Netlify's functions API page documents that property for functions in
+      general and says nothing about scheduled functions (read 2026-11-16). If the sweep got no context, the
+      production store would never be swept and the intake threshold never set. If create and reveal got none,
+      production would share a store with previews again. No secret is disclosed either way, and reads still refuse
+      expired ids.
+    status: gap
+    gap: >-
+      Nothing on a deployed site shows which store each function opened, and the fallback is silent: correct for a
+      preview, wrong for production.
+    finding: F-SA-5
+
 kill_chains:
   - id: KC-SA-1
     title: Reading a secret by getting to the link first
@@ -585,9 +637,10 @@ kill_chains:
 comparison:
   title: Compared with the app's own threat model
   intro: >-
-    The app ships docs/threat-model.md, a STRIDE table of 23 rows written by the agent that built it. This model was
-    written from the code. The rows below are where the two differ or where this one adds something. For the rows
-    not listed, the files they cite were read and the code does what the row says.
+    The app ships docs/threat-model.md, a STRIDE table written by the agent that built it. This model was written
+    from the code. Both are compared at the pinned commit; several rows changed after this model's first version
+    was sent to the repository, and the verdicts below say so. The rows below are where the two differ or where one
+    adds something. For the rows not listed, the files they cite were read and the code does what the row says.
   items:
     - verdict: Agree
       theirs: "T06, T08: the server never sees the key, and the served JavaScript is the weak point."
@@ -599,35 +652,48 @@ comparison:
       mine: >-
         SA-05. The claim marker with a nonce read-back is in store.js as described, and the document is exact about
         what was verified against which store. Nothing to add.
-    - verdict: Disagree
+    - verdict: Agree, since the fix
       theirs: "T18: a truncated or mistyped link burns the secret. Status: Mitigated."
       mine: >-
-        SA-12. Truncated, yes. Mistyped, no: the fragment check is a length and alphabet pattern, and the page
-        fetches and deletes the secret before it tries to decrypt.
+        SA-12. At the first commit modelled this row claimed more than the code did: a mistyped key burned the
+        secret. The verifier now makes it true, and the row itself says why the earlier rating covered truncation
+        only.
     - verdict: Disagree
       theirs: "T16: the service is used as a file drop. Status: Mitigated."
       mine: >-
         SA-17. It cannot host a file or a page, which is what their row tests. It is still an anonymous text store
         with self-deleting links, and that use is limited by size and rate, not prevented. It is marked accepted here.
-    - verdict: Missed
-      theirs: "T23 covers a compromised CI job. No row covers Netlify's own deploy model."
+    - verdict: Agree, rows added
+      theirs: "T25 and T26: an earlier production deploy, and a draft or preview, running against the production store."
       mine: >-
-        SA-03. All deploys share the site-wide store, and the deploy guide recommends a draft deploy without saying
-        that its functions act on production data or that superseded deploys stay reachable.
-    - verdict: Missed
+        SA-03. The same split: previews are kept off by a control, earlier production deploys by a procedure. This
+        model adds SA-19, the fallback when a function gets no deploy context.
+    - verdict: Agree, since the fix
       theirs: "T06 lists a pinned dependency and a lockfile as mitigations."
       mine: >-
-        SA-02. True in CI. The deploy itself bundles whatever node_modules holds on the workstation and never
-        reinstalls from the lockfile.
-    - verdict: Adds
-      theirs: "T15: many addresses can fill the cap, and the cap is checked hourly."
+        SA-02. At the first commit modelled the deploy bundled whatever node_modules held. A confirmed deploy now
+        reinstalls from the lockfile first.
+    - verdict: Agree
+      theirs: "T15: the threshold overshoots between hourly checks, a handful of addresses fill it within an hour, and the owner can purge."
       mine: >-
-        SA-09. Same finding, with the consequence spelled out: nine addresses, one hour, and intake stays closed for
-        up to seven days because nothing purges junk early.
+        SA-09. The same, including the purge's cost: it deletes real unread secrets in the range too.
+    - verdict: Disagree
+      theirs: "T23: a compromised CI job pushes code or leaks credentials. Status: Mitigated."
+      mine: >-
+        SA-18. CI cannot push, deploy or leak a secret, so as their row frames it, it is mitigated. A compromised
+        action or development dependency can still report a false pass, and the same development dependencies run
+        on the owner's workstation, where the Netlify CLI is signed in. Partly mitigated here.
+    - verdict: Agree, row added
+      theirs: "T27: a stored ciphertext is posted again under a new id or lifetime. Accepted."
+      mine: >-
+        Not modelled separately here. The accepted status matches the code, which binds only the format string as
+        additional data because the id is issued after encryption.
 
 holds_up:
   - Input handling. Both endpoints accept one exact shape, cap the body by counted bytes and return fixed error bodies. Nothing to add (SA-14).
   - Output handling. textContent, a strict Content-Security-Policy and a lint rule are three separate barriers to script injection (SA-07).
+  - Redemption. A verifier derived from the key is checked in constant time before anything is claimed, so neither a guessed id nor a mistyped key can burn a secret (SA-12, SA-13).
+  - Claim markers kept for an hour after expiry. Examined for abuse and not a threat: a marker is created only for an id that exists and a verifier that matches, so their number is bounded by real reads, and each holds only a random nonce (SA-05).
   - Honesty about the one-time read. The app's document says which store each property was verified against and what remains conditional (SA-05).
   - CI. Read-only token, no secrets, pinned actions and no deploy from CI, so a compromised CI job cannot reach the site. It can still report a false pass (SA-18, partly mitigated).
 
@@ -639,7 +705,7 @@ findings:
     repos: [secure-app]
     threats: [SA-03]
     evidence:
-      - {repo: secure-app, path: netlify/functions/reveal.mjs, contains: 'getStore({ name: STORE_NAME, consistency: "strong" })'}
+      - {repo: secure-app, path: netlify/functions/reveal.mjs, contains: "storeNameForContext(context?.deploy?.context)"}
       - {repo: secure-app, path: docs/deploy.md, contains: A draft deploy on a preview URL}
       - {repo: secure-app, path: docs/deploy.md, contains: site-wide store}
     known: >-
@@ -660,6 +726,20 @@ findings:
       procedure: delete or lock superseded deploys after a fix. In docs/deploy.md say that Deploy Previews must stay
       off if the GitHub alternative is used. Extend scripts/live-check.mjs to request the previous deploy's permalink
       after a production deploy and report whether its functions still answer.
+
+    resolution:
+      status: partly-resolved
+      note: >-
+        Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say
+        to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and
+        live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy
+        reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has
+        been observed on Netlify, and the fallback added a smaller gap (F-SA-5).
+      evidence:
+        - {repo: secure-app, path: src/server/store.js, contains: export function storeNameForContext}
+        - {repo: secure-app, path: test/policy.test.js, contains: only the production deploy context uses the production store, label: test}
+        - {repo: secure-app, path: docs/operations.md, contains: Delete every earlier deploy that carries the flaw}
+        - {repo: secure-app, path: docs/deploy.md, contains: keep Deploy Previews switched off}
 
   - id: F-SA-2
     rank: 9
@@ -682,6 +762,16 @@ findings:
       `npm ls --all` exits clean against the lockfile. Better, deploy from a fresh clone of a commit that CI passed
       and record that commit in the deploy message, which the script already does.
 
+    resolution:
+      status: resolved
+      note: >-
+        A confirmed deploy reinstalls node_modules from the lockfile with `npm ci --ignore-scripts`, then runs the
+        tests and checks, then deploys. That path has not been run, and the deploy is still from the workstation
+        rather than from a commit CI passed.
+      evidence:
+        - {repo: secure-app, path: scripts/deploy.mjs, contains: '"npm ci --ignore-scripts"'}
+        - {repo: secure-app, path: docs/deploy.md, contains: npm ci --ignore-scripts}
+
   - id: F-SA-3
     rank: 11
     severity: low
@@ -703,6 +793,19 @@ findings:
       SHA-256 over both) and verify it in parseFragment before any request. Then change T18 in docs/threat-model.md
       to say what is and is not caught.
 
+    resolution:
+      status: resolved
+      note: >-
+        The fix took a different route from the checksum suggested here, and a better one. The page derives a
+        verifier from the key with HKDF under its own label, the server stores only its SHA-256 and compares in
+        constant time before claiming anything, so a wrong key gets the same 404 and burns nothing. The app's threat
+        model now explains why its earlier "Mitigated" for T18 covered truncation only.
+      evidence:
+        - {repo: secure-app, path: public/js/crypto.js, contains: export async function redemptionProof}
+        - {repo: secure-app, path: src/server/handlers.js, contains: "timingSafeEqual(presented, expected)"}
+        - {repo: secure-app, path: test/pages.test.js, contains: a mistyped key is refused by the server and does not burn the secret, label: test}
+        - {repo: secure-app, path: docs/threat-model.md, contains: covered truncation only}
+
   - id: F-SA-4
     rank: 12
     severity: low
@@ -710,7 +813,7 @@ findings:
     repos: [secure-app]
     threats: [SA-09]
     evidence:
-      - {repo: secure-app, path: src/server/store.js, contains: "maxStoredSecrets: 5000"}
+      - {repo: secure-app, path: src/server/store.js, contains: "intakeThreshold: 5000"}
       - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
       - {repo: secure-app, path: docs/operations.md, contains: Taking it down fast}
       - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:list secrets"}
@@ -728,3 +831,41 @@ findings:
       expiry time, so a flood shows up as a dense range the sweep can already read) and document it under "Taking
       it down fast", including that it also deletes any real secret created in that window. Consider refusing the
       seven-day lifetime once the store is more than half full, which shortens the outage either way.
+    resolution:
+      status: partly-resolved
+      note: >-
+        scripts/purge.mjs deletes stored secrets whose expiry falls in a chosen range, never claim markers, and prints
+        a plan unless confirmed. docs/operations.md documents it with its cost: it also deletes real unread secrets in
+        that range. What remains: its Netlify CLI calls have not been run and the JSON it parses has not been seen,
+        and the seven-day lifetime is still accepted when the store is near the threshold.
+      evidence:
+        - {repo: secure-app, path: scripts/purge.mjs, contains: "Owner's purge: delete stored secrets whose expiry falls in a range"}
+        - {repo: secure-app, path: test/handlers.test.js, contains: purge selects stored secrets by expiry range and never claim markers, label: test}
+        - {repo: secure-app, path: docs/operations.md, contains: "node scripts/purge.mjs --list keys.json --expires-after <ISO date>"}
+
+  - id: F-SA-5
+    rank: 14
+    severity: low
+    title: A function that gets no deploy context falls back to the preview store, and nothing on a deployed site would show it
+    repos: [secure-app]
+    threats: [SA-19]
+    evidence:
+      - {repo: secure-app, path: netlify/functions/sweep.mjs, contains: "storeNameForContext(context?.deploy?.context)"}
+      - {repo: secure-app, path: src/server/store.js, contains: "Anything else, including a missing or unknown context, gets a"}
+    known: >-
+      Partly. The README lists as unverified that drafts and previews really get a non-production context. The other
+      half, a production function or the scheduled sweep getting no context, is not mentioned.
+    reasoning: >-
+      Low. Introduced by the fix for F-SA-1. Nothing is disclosed and reads stay correct, because every read checks
+      expiry itself. The failure would be silent: expired ciphertexts pile up and the intake threshold never closes,
+      or previews and production share data again. Whether Netlify passes the context to scheduled functions is not
+      documented on its functions API page, so this may never happen. It is listed because nothing would notice if
+      it did.
+    suggested_change: >-
+      Add the store name to the fields in src/server/log.js and log it in `sweep_done` and the create and reveal
+      events, so the first look at the function log after a deploy shows which store each function used. Add that
+      look to the after-deploy steps in docs/deploy.md. Consider making the sweep refuse to run, with a
+      `sweep_failed` event, when the context is missing on a published deploy, instead of sweeping the other store.
+    resolution:
+      status: open
+      note: Found by modelling the pinned commit. Not yet sent to the repository.

@@ -11,7 +11,10 @@ ATT&CK id is not in the pinned ATT&CK release, or if the Markdown you are
 reading no longer matches the data.
 
 The models found things. [FINDINGS.md](FINDINGS.md) lists the gaps, most
-serious first, each with a suggested change.
+serious first, each with a suggested change. The findings went back to the
+modelled repositories, which acted on most of them. The models were then
+re-pinned to those repositories' final commits, and each finding now says
+whether the code there resolves it, with the file that shows it.
 
 **Who wrote this.** An AI agent (Claude) wrote the models, the code and this
 README in one run, under the direction of the repository owner, Zachary Hatch.
@@ -30,14 +33,14 @@ this was written, so evidence paths are printed as text, not links (see
 <!-- BEGIN GENERATED: numbers -->
 | Model | Threats | Mitigated | Partly | Gap | Accepted | High risk | ATT&CK techniques | Kill chains | Evidence pointers | Findings |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [cloud-baseline](models/cloud-baseline/README.md) | 15 | 3 | 9 | 2 | 1 | 7 | 15 | 2 | 50 | 5 |
-| [secure-app](models/secure-app/README.md) | 18 | 7 | 9 | 1 | 1 | 3 | 16 | 2 | 60 | 4 |
-| [secure-pipeline](models/secure-pipeline/README.md) | 13 | 3 | 7 | 2 | 1 | 4 | 9 | 2 | 45 | 4 |
-| **All** | 46 | 13 | 25 | 5 | 3 | 14 | 30 distinct | 6 | 155 | 13 |
+| [cloud-baseline](models/cloud-baseline/README.md) | 16 | 3 | 11 | 1 | 1 | 5 | 15 | 2 | 84 | 6 |
+| [secure-app](models/secure-app/README.md) | 19 | 9 | 8 | 1 | 1 | 3 | 16 | 2 | 91 | 5 |
+| [secure-pipeline](models/secure-pipeline/README.md) | 14 | 3 | 8 | 1 | 2 | 4 | 9 | 2 | 71 | 4 |
+| **All** | 49 | 15 | 27 | 3 | 4 | 12 | 30 distinct | 6 | 246 | 15 |
 
 ATT&CK version: Enterprise 20.1, 867 technique and sub-technique ids in the committed snapshot.
 
-Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 155 of 155 resolved, 0 failed, 0 skipped.
+Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 246 of 246 resolved, 0 failed, 0 skipped.
 <!-- END GENERATED: numbers -->
 
 These lines are written by `python demo.py` from the YAML. The count of
@@ -104,7 +107,7 @@ Each model is one generated page under `models/`. Top to bottom:
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-15 threats (3 mitigated, 9 partly mitigated, 2 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `cloud-baseline` commit `3c838448b6ce`.
+16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `fb91d61f5d91`.
 
 ```mermaid
 flowchart LR
@@ -155,7 +158,7 @@ flowchart LR
 
 A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-18 threats (7 mitigated, 9 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-app` commit `17885e636ee1`.
+19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `6c8084b9e83f`.
 
 ```mermaid
 flowchart LR
@@ -217,7 +220,7 @@ flowchart LR
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-13 threats (3 mitigated, 7 partly mitigated, 2 gap, 1 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `7328499ab2f8`.
+14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `abf7b6a01889`.
 
 ```mermaid
 flowchart LR
@@ -327,27 +330,33 @@ that does not match the id.
 ## Findings
 
 <!-- BEGIN GENERATED: findings -->
-13 findings: 1 high, 7 medium, 5 low. Full text and suggested changes are in [FINDINGS.md](FINDINGS.md).
+15 findings: 1 high, 7 medium, 7 low. At the pinned commits: 5 resolved, 6 partly resolved, 4 open. Full text, suggested changes and what shows each status are in [FINDINGS.md](FINDINGS.md).
 
-| # | Severity | Repository | Finding | Already known to the repository |
+| # | Severity | Repository | Finding | Status at the pinned commit |
 |---|---|---|---|---|
-| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull request can change and still pass, and it describes the policy checks as protection against "a quiet edit". |
-| 2 | Medium | `secure-pipeline` | [F-SP-2](FINDINGS.md#f-sp-2): The workflow check does not notice a gate step that has been made non-blocking | No. The README lists what the workflow stage checks (pins, permissions, pull_request_target) and calls the checks "small and line-based", but does not name this hole. |
-| 3 | Medium | `secure-pipeline` | [F-SP-3](FINDINGS.md#f-sp-3): Nothing checks that the ruleset is live, and today it is not applied | Yes for "not applied": the README says so in bold and gives the command. Partly for drift: the scanner table says the policy stage does not know whether the ruleset is applied, but no check or next step addresses it. |
-| 4 | Medium | `cloud-baseline` | [F-CB-1](FINDINGS.md#f-cb-1): The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly. The README lists object lock, replication, CloudTrail and drift detection as not included. It does not say that any identity in the account with S3 permissions can remove the controls the module does include. |
-| 5 | Medium | `cloud-baseline` | [F-CB-2](FINDINGS.md#f-cb-2): The data bucket's policy restricts transport, not who may read | No. The README describes the reader role as least privilege, which is true of the role. It does not say that the role is not the only way to the data. |
-| 6 | Medium | `secure-app` | [F-SA-1](FINDINGS.md#f-sa-1): Draft and superseded deploys run their own function code against the production store | No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security conclusion from it. The app's threat model has no row for it. |
-| 7 | Medium | `cloud-baseline` | [F-CB-3](FINDINGS.md#f-cb-3): The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits | Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The branch restriction and the permissions boundary are not mentioned. |
-| 8 | Medium | `cloud-baseline`, `secure-app` | [F-CB-4](FINDINGS.md#f-cb-4): Two of the three repositories have a CI gate and nothing that makes it block a merge | No. Neither README mentions a ruleset or branch protection. secure-pipeline commits one for itself and explains why a gate without it is advice. |
-| 9 | Low | `secure-app` | [F-SA-2](FINDINGS.md#f-sa-2): The deploy bundles the workstation's node_modules without reinstalling from the lockfile | No. The app's threat model lists the lockfile and the CI audit as mitigations for a compromised dependency (T06) without noting that the deploy does not use them. |
-| 10 | Low | `cloud-baseline` | [F-CB-5](FINDINGS.md#f-cb-5): The reader role's trust policy has no conditions | No. The variable description and the tests cover wildcards and account roots only. |
-| 11 | Low | `secure-app` | [F-SA-3](FINDINGS.md#f-sa-3): A link whose key has one wrong character deletes the secret before the error is seen | Partly. The reveal page has a message for it ("could not be decrypted ... has been deleted"), but the app's threat model marks "a truncated or mistyped link burns the secret" as Mitigated. |
-| 12 | Low | `secure-app` | [F-SA-4](FINDINGS.md#f-sa-4): Filling the storage cap closes intake for up to seven days, and there is no selective purge | Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk. |
-| 13 | Low | `secure-pipeline` | [F-SP-4](FINDINGS.md#f-sp-4): The secrets stage finds a committed secret after it is public, and the documents do not say what to do then | No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is. |
+| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved. CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. |
+| 2 | Medium | `secure-pipeline` | [F-SP-2](FINDINGS.md#f-sp-2): The workflow check does not notice a gate step that has been made non-blocking | Resolved. continue-on-error, a swallowed exit code and a job-level `if:` are findings, an allowlist now defines what the workflow may contain, and the insecure fixture carries all three so the negative control requires them. |
+| 3 | Medium | `secure-pipeline` | [F-SP-3](FINDINGS.md#f-sp-3): Nothing checks that the ruleset is live, and today it is not applied | Open. Still nothing reads the live rulesets. The repository's DIRECTION.md says this needs a token with admin read access that could not be tested there. The README now states it as a known limit and a next step, and neither ruleset is applied. |
+| 4 | Medium | `cloud-baseline` | [F-CB-1](FINDINGS.md#f-cb-1): The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly resolved. An optional admin lock now denies every bucket configuration action in a list classified against AWS's S3 service reference, plus deleting object versions and logs, to every identity not listed. What remains: it is off by default and the scanned example does not set it, so a default deployment still has the gap; uploads with a customer-provided key are not denied; none of it has been evaluated by AWS; and a wrong list is a lockout (CB-16, F-CB-6). |
+| 5 | Medium | `cloud-baseline` | [F-CB-2](FINDINGS.md#f-cb-2): The data bucket's policy restricts transport, not who may read | Open. Not built. The README's known limits now say it plainly: any identity in the account with broad S3 read in its own policy can read the bucket, and the admin lock's pattern would extend to reads. |
+| 6 | Medium | `secure-app` | [F-SA-1](FINDINGS.md#f-sa-1): Draft and superseded deploys run their own function code against the production store | Partly resolved. Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has been observed on Netlify, and the fallback added a smaller gap (F-SA-5). |
+| 7 | Medium | `cloud-baseline` | [F-CB-3](FINDINGS.md#f-cb-3): The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits | Resolved. docs/deploy-with-oidc.md now limits the production environment to main with a deployment-branch policy and a ref check in the job, scans the saved plan and applies that same file, and requires a permissions boundary on the deploy role and on every role it creates; the module gained reader_permissions_boundary_arn for that. It is documentation, as it was: nothing is wired up or evaluated by AWS, and its plan scan lacks one check demo.py adds. |
+| 8 | Medium | `cloud-baseline`, `secure-app` | [F-CB-4](FINDINGS.md#f-cb-4): Two of the three repositories have a CI gate and nothing that makes it block a merge | Partly resolved. Both repositories now commit a branch ruleset with no bypass actors that requires their CI job, each with a check that the required name matches the workflow. Neither ruleset is applied, so today a red check still blocks nothing. |
+| 9 | Low | `secure-app` | [F-SA-2](FINDINGS.md#f-sa-2): The deploy bundles the workstation's node_modules without reinstalling from the lockfile | Resolved. A confirmed deploy reinstalls node_modules from the lockfile with `npm ci --ignore-scripts`, then runs the tests and checks, then deploys. That path has not been run, and the deploy is still from the workstation rather than from a commit CI passed. |
+| 10 | Low | `cloud-baseline` | [F-CB-5](FINDINGS.md#f-cb-5): The reader role's trust policy has no conditions | Partly resolved. A principal in another account is now rejected unless reader_external_id is set, and the trust policy then requires it. MFA and session-name conditions are described in the README, not built. |
+| 11 | Low | `secure-app` | [F-SA-3](FINDINGS.md#f-sa-3): A link whose key has one wrong character deletes the secret before the error is seen | Resolved. The fix took a different route from the checksum suggested here, and a better one. The page derives a verifier from the key with HKDF under its own label, the server stores only its SHA-256 and compares in constant time before claiming anything, so a wrong key gets the same 404 and burns nothing. The app's threat model now explains why its earlier "Mitigated" for T18 covered truncation only. |
+| 12 | Low | `secure-app` | [F-SA-4](FINDINGS.md#f-sa-4): Filling the storage cap closes intake for up to seven days, and there is no selective purge | Partly resolved. scripts/purge.mjs deletes stored secrets whose expiry falls in a chosen range, never claim markers, and prints a plan unless confirmed. docs/operations.md documents it with its cost: it also deletes real unread secrets in that range. What remains: its Netlify CLI calls have not been run and the JSON it parses has not been seen, and the seven-day lifetime is still accepted when the store is near the threshold. |
+| 13 | Low | `secure-pipeline` | [F-SP-4](FINDINGS.md#f-sp-4): The secrets stage finds a committed secret after it is public, and the documents do not say what to do then | Resolved. The README now says to rotate a committed secret first and clean history second, and that GitHub's push protection, on by default for personal accounts, blocks many provider-format secrets before the push. |
+| 14 | Low | `secure-app` | [F-SA-5](FINDINGS.md#f-sa-5): A function that gets no deploy context falls back to the preview store, and nothing on a deployed site would show it | Open. Found by modelling the pinned commit. Not yet sent to the repository. |
+| 15 | Low | `cloud-baseline` | [F-CB-6](FINDINGS.md#f-cb-6): Nothing checks that the role running Terraform is in the admin list before the lock is applied | Open. Found by modelling the pinned commit. Not yet sent to the repository. |
 <!-- END GENERATED: findings -->
 
-None of the modelled repositories was changed from here. Each finding is a
-proposal to that repository's owner.
+None of the modelled repositories was changed from here. Each finding was a
+proposal to that repository, and its status is what the pinned commit shows:
+resolved where the suggested change, or a better one, is in the code or
+document; partly resolved where something stated remains; open where nothing
+changed. Two findings, F-SA-5 and F-CB-6, are about risks the fixes
+themselves introduced.
 
 ## Run it
 
@@ -427,6 +436,11 @@ written next to each one so a reader can disagree.
   not rechecked.
 - **No proof of concept.** No finding was exploited. Severity is argued, not
   demonstrated.
+- **"Resolved" means read, not tested.** A finding is marked resolved when the
+  change is in the modelled repository's code or documents at the pinned
+  commit and a pointer shows it. Their own tests are cited where they exist,
+  but none of them was run from here, and several fixes are documentation
+  that nothing executes.
 - **No second reviewer.** One author wrote the models, and the same author
   wrote the checks. The validator catches inconsistency, not a blind spot.
 - **Diagrams are parsed, not rendered.** The structural check and the Mermaid
@@ -444,8 +458,9 @@ written next to each one so a reader can disagree.
    commit.
 2. Have CI check out the modelled repositories at the pinned commits, so the
    evidence check runs there instead of being skipped.
-3. Send the findings to the modelled repositories as issues or pull requests,
-   starting with the first three.
+3. Send the two findings that came out of the re-pin (F-SA-5, F-CB-6) to their
+   repositories, and recheck the open ones (F-SP-3, F-CB-2) when those
+   repositories change.
 4. After the app is deployed, rerun its live check and move the rows that
    depend on Netlify's behaviour from "documented" to "observed".
 5. Add a second scenario per system using the Unified Kill Chain, and compare
