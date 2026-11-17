@@ -19,6 +19,7 @@ from tm import (
     ELEMENT_TYPES,
     KILL_CHAIN_IDS,
     OUTCOMES,
+    RESOLUTIONS,
     SEVERITIES,
     STATUSES,
     STRIDE,
@@ -151,6 +152,10 @@ def evidence_pointers(model: dict) -> list[tuple[str, dict]]:
         if isinstance(finding, dict):
             for pointer in _list(finding.get("evidence")):
                 pointers.append((f"finding {finding.get('id', '?')}", pointer))
+            resolution = finding.get("resolution")
+            if isinstance(resolution, dict):
+                for pointer in _list(resolution.get("evidence")):
+                    pointers.append((f"finding {finding.get('id', '?')} resolution", pointer))
     return pointers
 
 
@@ -245,7 +250,8 @@ def check_status(model: dict, repos: dict) -> list[str]:
     """
     name = model.get("id", "?")
     problems: list[str] = []
-    finding_ids = {f.get("id") for f in _list(model.get("findings")) if isinstance(f, dict)}
+    findings = {f.get("id"): f for f in _list(model.get("findings")) if isinstance(f, dict)}
+    finding_ids = set(findings)
     for threat in _list(model.get("threats")):
         if not isinstance(threat, dict):
             continue
@@ -280,6 +286,12 @@ def check_status(model: dict, repos: dict) -> list[str]:
                 problems.append(f"{where}: status is 'gap' but 'gap' does not say what is missing")
             if threat.get("finding") not in finding_ids:
                 problems.append(f"{where}: a gap must name the finding that proposes a change ('finding')")
+            else:
+                resolution = findings[threat["finding"]].get("resolution")
+                if isinstance(resolution, dict) and resolution.get("status") == "resolved":
+                    problems.append(
+                        f"{where}: status is 'gap' but its finding {threat['finding']} is resolved. Add the control as a mitigation"
+                    )
         if status == "accepted" and not _text(threat.get("accepted_because")):
             problems.append(f"{where}: status is 'accepted' but 'accepted_because' gives no reason")
         if threat.get("finding") is not None and threat.get("finding") not in finding_ids:
@@ -430,6 +442,19 @@ def check_findings(models: list[dict], repos: dict) -> list[str]:
             for key in ("title", "reasoning", "suggested_change", "known"):
                 if not _text(finding.get(key)):
                     problems.append(f"{where}: '{key}' is required")
+            resolution = finding.get("resolution")
+            if not isinstance(resolution, dict) or resolution.get("status") not in RESOLUTIONS:
+                problems.append(f"{where}: 'resolution' must have a status, one of {', '.join(RESOLUTIONS)}")
+            else:
+                if not _text(resolution.get("note")):
+                    problems.append(f"{where}: 'resolution' needs a 'note' saying what the pinned commit shows")
+                if resolution["status"] != "open" and not _list(resolution.get("evidence")):
+                    problems.append(f"{where}: a {resolution['status']} finding needs 'evidence' at the pinned commit")
+                for pointer in _list(resolution.get("evidence")):
+                    problems.extend(f"{where}: resolution {message}" for message in pointer_shape_problems(pointer, repos))
+                unknown = sorted(set(resolution) - {"status", "note", "evidence"})
+                if unknown:
+                    problems.append(f"{where}: unknown key(s) in 'resolution': {', '.join(unknown)}")
             if not _list(finding.get("repos")) or any(repo not in repos for repo in _list(finding.get("repos"))):
                 problems.append(f"{where}: 'repos' must list repositories from sources.yaml")
             rank = finding.get("rank")

@@ -12,76 +12,76 @@
     {
       "id": "cloud-baseline",
       "repo": "cloud-baseline",
-      "threats": 15,
+      "threats": 16,
       "by_status": {
         "mitigated": 3,
-        "partial": 9,
-        "gap": 2,
+        "partial": 11,
+        "gap": 1,
         "accepted": 1
       },
       "by_risk": {
-        "High": 7,
-        "Medium": 3,
-        "Low": 5
+        "High": 5,
+        "Medium": 5,
+        "Low": 6
       },
       "by_stride": {
         "S": 0,
         "T": 6,
         "R": 1,
         "I": 4,
-        "D": 1,
+        "D": 2,
         "E": 3
       },
       "techniques": 15,
-      "evidence_pointers": 50,
+      "evidence_pointers": 84,
       "kill_chains": 2,
-      "findings": 5,
+      "findings": 6,
       "elements": 13,
       "flows": 14
     },
     {
       "id": "secure-app",
       "repo": "secure-app",
-      "threats": 18,
+      "threats": 19,
       "by_status": {
-        "mitigated": 7,
-        "partial": 9,
+        "mitigated": 9,
+        "partial": 8,
         "gap": 1,
         "accepted": 1
       },
       "by_risk": {
         "High": 3,
-        "Medium": 8,
-        "Low": 7
+        "Medium": 7,
+        "Low": 9
       },
       "by_stride": {
         "S": 1,
         "T": 6,
         "R": 1,
         "I": 4,
-        "D": 4,
+        "D": 5,
         "E": 2
       },
       "techniques": 16,
-      "evidence_pointers": 60,
+      "evidence_pointers": 91,
       "kill_chains": 2,
-      "findings": 4,
+      "findings": 5,
       "elements": 16,
       "flows": 20
     },
     {
       "id": "secure-pipeline",
       "repo": "secure-pipeline",
-      "threats": 13,
+      "threats": 14,
       "by_status": {
         "mitigated": 3,
-        "partial": 7,
-        "gap": 2,
-        "accepted": 1
+        "partial": 8,
+        "gap": 1,
+        "accepted": 2
       },
       "by_risk": {
         "High": 4,
-        "Medium": 6,
+        "Medium": 7,
         "Low": 3
       },
       "by_stride": {
@@ -90,10 +90,10 @@
         "R": 1,
         "I": 1,
         "D": 1,
-        "E": 3
+        "E": 4
       },
       "techniques": 9,
-      "evidence_pointers": 45,
+      "evidence_pointers": 71,
       "kill_chains": 2,
       "findings": 4,
       "elements": 11,
@@ -101,23 +101,23 @@
     }
   ],
   "evidence": {
-    "total": 155,
-    "resolved": 155,
+    "total": 246,
+    "resolved": 246,
     "skipped": 0,
     "failed": 0,
     "repos": {
       "cloud-baseline": {
-        "commit": "3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1",
+        "commit": "fb91d61f5d9113507307f38243adf024aa579c46",
         "present": true,
         "commit_found": true
       },
       "secure-app": {
-        "commit": "17885e636ee1e4370f425a50518b73b4178d8064",
+        "commit": "6c8084b9e83f1a23c2ca8866a21d8309664451c4",
         "present": true,
         "commit_found": true
       },
       "secure-pipeline": {
-        "commit": "7328499ab2f8c0bb4acd69ecd85714d0eb34160d",
+        "commit": "abf7b6a018893adf14d2d5dd277c2899a8f0f570",
         "present": true,
         "commit_found": true
       }
@@ -170,7 +170,7 @@
       "id": "evidence",
       "name": "Evidence pointers resolve at the recorded commits",
       "status": "pass",
-      "detail": "155 of 155 pointers resolved",
+      "detail": "246 of 246 pointers resolved",
       "problems": []
     },
     {
@@ -224,7 +224,7 @@
       "fixture": "bad/04-dangling-evidence.yaml",
       "expect_check": "evidence",
       "status": "pass",
-      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 17885e636ee1"
+      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 6c8084b9e83f"
     },
     {
       "fixture": "bad/05-evidence-text-missing.yaml",
@@ -273,6 +273,24 @@
       "expect_check": "findings",
       "status": "pass",
       "seen": "minimal: finding F-M-1: 'rank' must be a whole number (1 is the most serious)"
+    },
+    {
+      "fixture": "bad/13-finding-without-resolution.yaml",
+      "expect_check": "findings",
+      "status": "pass",
+      "seen": "minimal: finding F-M-1: 'resolution' must have a status, one of resolved, partly-resolved, open"
+    },
+    {
+      "fixture": "bad/14-resolved-without-evidence.yaml",
+      "expect_check": "findings",
+      "status": "pass",
+      "seen": "minimal: finding F-M-1: a partly-resolved finding needs 'evidence' at the pinned commit"
+    },
+    {
+      "fixture": "bad/15-gap-with-resolved-finding.yaml",
+      "expect_check": "status",
+      "status": "pass",
+      "seen": "minimal: threat M-02: status is 'gap' but its finding F-M-1 is resolved. Add the control as a mitigation"
     },
     {
       "fixture": "bad-diagram.mmd",

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from tm import KILL_CHAIN, OUTCOMES, SEVERITIES, STATUS_LABELS, STATUSES, STRIDE, STRIDE_BY_ELEMENT, risk
+from tm import KILL_CHAIN, OUTCOMES, RESOLUTION_LABELS, RESOLUTIONS, SEVERITIES, STATUS_LABELS, STATUSES, STRIDE, STRIDE_BY_ELEMENT, risk
 from tm import mermaid
 from tm.checks import evidence_pointers, technique_uses, threat_targets
 
@@ -265,8 +265,11 @@ def render_model(model: dict, repos: dict, snapshot: dict) -> str:
             "Full text, with the suggested change for each, is in [FINDINGS.md](../../FINDINGS.md).",
             "",
             table(
-                ["Id", "Severity", "Finding", "Threats"],
-                [[f["id"], f["severity"].capitalize(), cell(f["title"]), ", ".join(f["threats"])] for f in findings],
+                ["Id", "Severity", "Finding", "Threats", "Status at the pinned commit"],
+                [
+                    [f["id"], f["severity"].capitalize(), cell(f["title"]), ", ".join(f["threats"]), RESOLUTION_LABELS[f["resolution"]["status"]]]
+                    for f in findings
+                ],
             ),
             "",
         ]
@@ -288,9 +291,12 @@ def render_findings(models: list[dict], repos: dict) -> str:
     out = [GENERATED.format(source="the `findings` lists in models/*/model.yaml"), "", "# Findings", ""]
     out += [
         "Gaps that the modelling exposed in the modelled repositories, most serious first. None of these "
-        "repositories was edited from here: each finding is a proposal for its owner. \"Already known\" says "
-        "whether the repository's own documents admit the gap, because restating a limit the author already "
-        "wrote down is not a discovery.",
+        "repositories was edited from here. Each finding was sent to the repository as a proposal, and its "
+        "builders acted on most of them. \"Status at the pinned commit\" says what the commit in "
+        "[sources.yaml](sources.yaml) shows, with the file that shows it, so a finding is only called resolved "
+        "where the code or document can be read. \"Already known\" says whether the repository's documents "
+        "admitted the gap when it was found, because restating a limit the author already wrote down is not a "
+        "discovery.",
         "",
         "Severity is the author's judgement, reasoned in each entry. Nothing here was exploited: no finding "
         "has a proof of concept, and the ones about Netlify, GitHub and AWS behaviour rest on those "
@@ -300,9 +306,16 @@ def render_findings(models: list[dict], repos: dict) -> str:
     pairs = all_findings(models)
     out += [
         table(
-            ["#", "Id", "Severity", "Repository", "Finding"],
+            ["#", "Id", "Severity", "Repository", "Finding", "Status at the pinned commit"],
             [
-                [str(f["rank"]), f"[{f['id']}](#{f['id'].lower()})", f["severity"].capitalize(), ", ".join(f"`{r}`" for r in f["repos"]), cell(f["title"])]
+                [
+                    str(f["rank"]),
+                    f"[{f['id']}](#{f['id'].lower()})",
+                    f["severity"].capitalize(),
+                    ", ".join(f"`{r}`" for r in f["repos"]),
+                    cell(f["title"]),
+                    RESOLUTION_LABELS[f["resolution"]["status"]],
+                ]
                 for _, f in pairs
             ],
         ),
@@ -315,7 +328,13 @@ def render_findings(models: list[dict], repos: dict) -> str:
             f"- Repository: {', '.join(f'`{r}`' for r in finding['repos'])}",
             f"- Threat rows: {', '.join(finding['threats'])} in [models/{model['id']}](models/{model['id']}/README.md)",
             f"- Where it can be seen: {', '.join(pointer_text(pointer, repos) for pointer in finding['evidence'])}",
-            f"- Already known: {cell(finding['known'])}",
+            f"- Already known when found: {cell(finding['known'])}",
+            f"- Status at the pinned commit: **{RESOLUTION_LABELS[finding['resolution']['status']]}.** {cell(finding['resolution']['note'])}",
+            *(
+                [f"- What shows it: {', '.join(pointer_text(pointer, repos) for pointer in finding['resolution']['evidence'])}"]
+                if finding["resolution"].get("evidence")
+                else []
+            ),
             "",
             f"**Why this severity.** {cell(finding['reasoning'])}",
             "",
@@ -394,20 +413,23 @@ def render_numbers(models: list[dict], snapshot: dict, last_run: dict | None) ->
 def render_findings_summary(models: list[dict]) -> str:
     pairs = all_findings(models)
     counts = Counter(finding["severity"] for _, finding in pairs)
+    states = Counter(finding["resolution"]["status"] for _, finding in pairs)
     out = [
         f"{len(pairs)} findings: "
         + ", ".join(f"{counts.get(severity, 0)} {severity}" for severity in SEVERITIES)
-        + ". Full text and suggested changes are in [FINDINGS.md](FINDINGS.md).",
+        + ". At the pinned commits: "
+        + ", ".join(f"{states.get(state, 0)} {RESOLUTION_LABELS[state].lower()}" for state in RESOLUTIONS)
+        + ". Full text, suggested changes and what shows each status are in [FINDINGS.md](FINDINGS.md).",
         "",
         table(
-            ["#", "Severity", "Repository", "Finding", "Already known to the repository"],
+            ["#", "Severity", "Repository", "Finding", "Status at the pinned commit"],
             [
                 [
                     str(f["rank"]),
                     f["severity"].capitalize(),
                     ", ".join(f"`{r}`" for r in f["repos"]),
                     f"[{f['id']}](FINDINGS.md#{f['id'].lower()}): {cell(f['title'])}",
-                    cell(f["known"]),
+                    f"{RESOLUTION_LABELS[f['resolution']['status']]}. {cell(f['resolution']['note'])}",
                 ]
                 for _, f in pairs
             ],

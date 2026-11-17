@@ -14,7 +14,7 @@ Verdict: **PASS**
 | ATT&CK ids exist in the pinned 20.1 snapshot, with the right names | PASS | 3 model(s) |
 | Kill chains have seven ordered stages and controls backed by threat rows | PASS | 3 model(s) |
 | Findings are complete, ranked and tied to threats | PASS | 3 model(s) |
-| Evidence pointers resolve at the recorded commits | PASS | 155 of 155 pointers resolved |
+| Evidence pointers resolve at the recorded commits | PASS | 246 of 246 pointers resolved |
 | Generated Markdown matches the models | PASS | 5 generated files are in sync with the models |
 | Mermaid diagrams pass the structural check | PASS | 13 diagram(s) |
 | Mermaid diagrams parse with the Mermaid parser | PASS | 13 diagram(s), mermaid 12.3.0 |
@@ -23,9 +23,9 @@ Verdict: **PASS**
 
 | Repository | Pinned commit | On disk | Commit found |
 |---|---|---|---|
-| `cloud-baseline` | `3c838448b6ce3525f6a3b7908d4ef4e16c4a70d1` | yes | yes |
-| `secure-app` | `17885e636ee1e4370f425a50518b73b4178d8064` | yes | yes |
-| `secure-pipeline` | `7328499ab2f8c0bb4acd69ecd85714d0eb34160d` | yes | yes |
+| `cloud-baseline` | `fb91d61f5d9113507307f38243adf024aa579c46` | yes | yes |
+| `secure-app` | `6c8084b9e83f1a23c2ca8866a21d8309664451c4` | yes | yes |
+| `secure-pipeline` | `abf7b6a018893adf14d2d5dd277c2899a8f0f570` | yes | yes |
 
 Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained commits since gives the same result. Whether each one is checked out at its pinned commit is printed by the run and not recorded here, so that this file does not change when another repository does.
 
@@ -39,7 +39,7 @@ Each fixture under `tests/fixtures/bad/` breaks one rule. The control passes onl
 | `bad/01-fake-technique.yaml` | attack | PASS | minimal: technique T9999: not in the ATT&CK 20.1 snapshot |
 | `bad/02-retired-technique.yaml` | attack | PASS | minimal: technique T1562.008: revoked or deprecated in ATT&CK 20.1 |
 | `bad/03-wrong-technique-name.yaml` | attack | PASS | minimal: technique T1190: name is 'Drive-by Compromise', the snapshot says 'Exploit Public-Facing Application' |
-| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 17885e636ee1 |
+| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 6c8084b9e83f |
 | `bad/05-evidence-text-missing.yaml` | evidence | PASS | minimal: threat M-01: secure-app/README.md exists but does not contain: this sentence is not in the file 7f3a91 |
 | `bad/06-no-status.yaml` | status | PASS | minimal: threat M-01: no status. Use one of mitigated, partial, gap, accepted |
 | `bad/07-mitigation-without-evidence.yaml` | status | PASS | minimal: threat M-01: mitigation #1 has no evidence pointer. Link it to a file or mark the threat as a gap |
@@ -48,5 +48,8 @@ Each fixture under `tests/fixtures/bad/` breaks one rule. The control passes onl
 | `bad/10-chain-stopped-by-a-gap.yaml` | kill-chains | PASS | minimal: kill chain KC-M-1, exploitation: outcome 'stopped' points at M-02, whose status is 'gap' with 0 mitigation(s). A gap cannot stop anything |
 | `bad/11-unknown-element.yaml` | structure | PASS | minimal: threat M-01: element 'P9' is not an element or flow of this model |
 | `bad/12-unranked-finding.yaml` | findings | PASS | minimal: finding F-M-1: 'rank' must be a whole number (1 is the most serious) |
+| `bad/13-finding-without-resolution.yaml` | findings | PASS | minimal: finding F-M-1: 'resolution' must have a status, one of resolved, partly-resolved, open |
+| `bad/14-resolved-without-evidence.yaml` | findings | PASS | minimal: finding F-M-1: a partly-resolved finding needs 'evidence' at the pinned commit |
+| `bad/15-gap-with-resolved-finding.yaml` | status | PASS | minimal: threat M-02: status is 'gap' but its finding F-M-1 is resolved. Add the control as a mitigation |
 | `bad-diagram.mmd` | mermaid-structure | PASS | line 4: unbalanced brackets |
 | `bad-diagram.mmd` | mermaid-parser | PASS | Parse error on line 4: ... A -->\|"request" B[("Store" |

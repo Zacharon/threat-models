@@ -71,3 +71,6 @@ findings:
     suggested_change: Fixture text.
     evidence:
       - {repo: secure-app, path: README.md}
+    resolution:
+      status: open
+      note: Nothing changed.

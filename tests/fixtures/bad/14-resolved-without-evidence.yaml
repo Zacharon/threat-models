@@ -1,0 +1,4 @@
+description: A finding is called resolved with nothing to point at.
+expect: {check: findings, message: "needs 'evidence' at the pinned commit"}
+changes:
+  - {set: [findings, 0, resolution], value: {status: partly-resolved, note: Said to be fixed.}}

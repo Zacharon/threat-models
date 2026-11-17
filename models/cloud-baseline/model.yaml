@@ -158,7 +158,7 @@ threats:
       - control: A custom Checkov rule reads every bucket policy for the TLS deny, because the built-in check does not look at private buckets.
         evidence:
           - {repo: cloud-baseline, path: policy/checkov/cb_4_tls_only_bucket_policy.py, contains: aws:SecureTransport}
-          - {repo: cloud-baseline, path: tests/test_custom_tls_rule.py, contains: test_fails_when_the_deny_is_missing_or_too_narrow, label: test}
+          - {repo: cloud-baseline, path: tests/test_custom_tls_rule.py, contains: test_fails_when_the_deny_is_missing_too_narrow_or_for_another_bucket, label: test}
 
   - id: CB-03
     title: Someone who should not read the bucket assumes the reader role
@@ -169,7 +169,8 @@ threats:
     impact: 3
     rationale: >-
       Stolen credentials for a trusted principal are a common way in, and the role reads every object. The module
-      narrows who can be trusted but puts no condition on how they assume the role.
+      narrows who can be trusted, and now requires an external id for a principal in another account, but puts no
+      condition on how a same-account principal assumes the role.
     status: partial
     mitigations:
       - control: Wildcard and account-root principals are rejected at plan time, and at least one named role or user is required.
@@ -181,9 +182,9 @@ threats:
           - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: max_session_duration = 3600}
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: reader_policy_is_least_privilege, label: terraform test}
     residual: >-
-      The trust policy has no conditions. An IAM user is accepted with no requirement for MFA, a principal in any
-      other account is accepted with no external id and no opt-in, and the session name is whatever the caller
-      chooses, so the access log cannot tell two people behind one trusted role apart.
+      Same-account principals are trusted with no condition. MFA and session-name conditions are described in the
+      README, not built, so an IAM user with long-lived keys and no MFA is accepted, and the access log cannot tell
+      two people behind one trusted role apart.
     finding: F-CB-5
 
   - id: CB-04
@@ -212,11 +213,18 @@ threats:
     rationale: >-
       Every control on the bucket is a setting that one API call changes. The same broad S3 grant that makes CB-04
       possible also allows this, and once the policy or the public access block is gone the other rows stop holding.
-    status: gap
-    gap: >-
-      Nothing in the bucket policy stops another principal from deleting the policy, turning off the public access
-      block, suspending versioning or removing logging, and nothing compares the live bucket with the code after the
-      apply.
+    status: partial
+    mitigations:
+      - control: An optional admin lock (admin_role_arns) denies, to every identity not listed, every non-read bucket action in a list classified against AWS's S3 service reference, including deleting or replacing the policy, the public access block, versioning, logging, lifecycle and encryption.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyConfigChangesExceptAdmins}
+          - {repo: cloud-baseline, path: modules/secure-bucket/admin_lock_actions.json, contains: s3:PutBucketPublicAccessBlock}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: admin_lock_denies_everyone_but_the_named_roles, label: terraform test}
+          - {repo: cloud-baseline, path: tests/test_admin_lock_actions.py, contains: test_main_tf_list_is_exactly_the_files_denied_list, label: test}
+    residual: >-
+      The lock is off by default and the scanned example does not set it, so a default deployment still has this
+      gap, as the README's known limits say. None of it has been evaluated by AWS, and nothing compares the live
+      bucket with the code after the apply. A wrong list is a lockout (CB-16).
     finding: F-CB-1
 
   - id: CB-06
@@ -238,10 +246,15 @@ threats:
       - control: Terraform cannot empty and delete the buckets.
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: buckets_cannot_be_force_destroyed, label: terraform test}
+      - control: With the admin lock on, deleting object versions and replacing the lifecycle rule are denied to every identity not listed.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyVersionDeletesExceptAdmins}
+          - {repo: cloud-baseline, path: modules/secure-bucket/admin_lock_actions.json, contains: s3:PutLifecycleConfiguration}
     residual: >-
-      Nothing denies deleting a specific version, replacing the lifecycle rule with one that expires everything, or
-      uploading objects encrypted with a customer-provided key. There is no object lock, no MFA delete and no
-      replication. The repository lists the last three as out of scope.
+      With the lock off, which is the default, nothing denies deleting a specific version or replacing the lifecycle
+      rule with one that expires everything. In either case nothing denies uploading objects encrypted with a
+      customer-provided key. There is no object lock, no MFA delete and no replication; the repository lists those
+      as out of scope.
     finding: F-CB-1
 
   - id: CB-07
@@ -262,10 +275,15 @@ threats:
       - control: Logs are kept for at least 30 days, 365 by default.
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_log_retention_under_30_days, label: terraform test}
+      - control: With the admin lock on, deleting access logs and changing the data bucket's logging are denied to everyone not listed, as is anything the S3 logging guide says would stop delivery.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyLogDeletesExceptAdmins}
+          - {repo: cloud-baseline, path: modules/secure-bucket/admin_lock_actions.json, contains: s3:PutBucketLogging}
     residual: >-
-      Any identity that can delete objects in the log bucket, or call PutBucketLogging on the data bucket, removes
-      the record. AWS documents server access logging as best effort, so the record has holes even when nobody
-      tampers with it, and there are no CloudTrail data events behind it.
+      With the admin lock off, which is the default, any identity that can delete objects in the log bucket, or call
+      PutBucketLogging on the data bucket, removes the record. With it on, both are denied to everyone not listed.
+      AWS documents server access logging as best effort, so the record has holes even when nobody tampers with it,
+      and there are no CloudTrail data events behind it.
     finding: F-CB-1
 
   - id: CB-08
@@ -298,7 +316,7 @@ threats:
           - {repo: cloud-baseline, path: tests/test_layers_fail_when_broken.py, contains: test_terraform_test_catches_a_weakened_module, label: test}
       - control: Trivy fails on any severity, Checkov runs on the HCL and on the plan with four custom rules, and the gate must fail on a deliberately insecure example.
         evidence:
-          - {repo: cloud-baseline, path: tests/test_negative_control.py, contains: test_custom_rule_fails_on_insecure_example, label: test}
+          - {repo: cloud-baseline, path: tests/test_negative_control.py, contains: test_each_custom_rule_defect_has_its_own_expected_pair, label: test}
           - {repo: cloud-baseline, path: tests/test_suppressions.py, contains: test_trivy_fails_on_every_severity, label: test}
       - control: There is no global skip list, and every inline suppression must carry a reason and appear in an inventory.
         evidence:
@@ -306,7 +324,8 @@ threats:
           - {repo: cloud-baseline, path: tests/test_suppressions.py, contains: test_a_suppression_without_a_reason_fails_the_verdict, label: test}
     residual: >-
       A suppression needs a reason, not a true one, and the tests that enforce all of this are in the pull request
-      too. The repository has no branch ruleset, so a red gate does not block a merge.
+      too. The branch ruleset that would make the gate block a merge is committed but not applied, so today a red
+      gate blocks nothing.
     finding: F-CB-4
 
   - id: CB-10
@@ -343,24 +362,29 @@ threats:
     element: P4
     stride: E
     attack: [T1078.004, T1677]
-    likelihood: 2
+    likelihood: 1
     impact: 3
     rationale: >-
-      The documented trust policy names the repository and the environment, and GitHub's token subject leaves the
-      branch out when a job uses an environment. Anyone who can push a branch can offer an edited deploy workflow for
-      approval, and an approver sees a familiar name.
+      GitHub's token subject leaves the branch out when a job uses an environment, so the branch has to be limited
+      by the environment itself. The document now does that, and the job checks the ref too. Getting a run past both
+      needs a change on main, which is CB-09.
     status: partial
     mitigations:
       - control: The documented role trusts GitHub's OIDC provider for one repository and one environment, with no stored key, and the environment requires a reviewer.
         evidence:
           - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "environment:production"}
-          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: Required reviewers on this environment approve the run}
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "### 4. The `production` environment: main only, with a reviewer"}
+      - control: The environment allows main only through a deployment-branch policy, and the deploy job also refuses any ref but main.
+        evidence:
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: '"custom_branch_policies": true'}
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "if: github.ref == 'refs/heads/main'"}
       - control: The document is kept out of .github/workflows so it cannot run, and a test checks that.
         evidence:
           - {repo: cloud-baseline, path: tests/test_workflow.py, contains: test_oidc_deploy_example_is_documentation_only, label: test}
     residual: >-
-      The document does not restrict the environment to the main branch. The example is started by hand and runs
-      the workflow file from whichever branch is chosen, including one that drops the gate step.
+      Documentation only: nothing here creates the environment or the role, and none of it has been evaluated.
+      prevent_self_review is false because the repository has one person, so the required approval is the owner
+      approving their own run.
     finding: F-CB-3
 
   - id: CB-12
@@ -369,24 +393,28 @@ threats:
     stride: E
     attack: [T1098.003]
     likelihood: 2
-    impact: 3
+    impact: 2
     rationale: >-
-      It needs one precondition: a merged change, or the deploy role itself. The deploy role must be able to edit one
-      role and one policy, and without a ceiling that is enough to mint any permission in the account. The gate
-      would flag a broadened reader policy, but nothing stops a merge over a red check (F-CB-4).
+      It needs one precondition: a merged change, or the deploy role itself. The gate would flag a broadened reader
+      policy, but nothing yet stops a merge over a red check (F-CB-4). The documented deploy now requires a
+      permissions boundary on the deploy role and on any role it creates, so the most a change can grant is what the
+      boundary allows.
     status: partial
     mitigations:
       - control: The reader policy is asserted to be exactly list and read, and the plan scan evaluates IAM checks that the HCL scan cannot.
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: reader_policy_is_least_privilege, label: terraform test}
           - {repo: cloud-baseline, path: tests/test_readme.py, contains: test_plan_scan_evaluates_iam_checks_the_hcl_scan_does_not, label: test}
+      - control: The deploy document requires a permissions boundary on the deploy role and on every role it creates, and denies removing it, and the module can create the reader role with a boundary.
+        evidence:
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: '"iam:PermissionsBoundary"'}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: reader_role_takes_a_permissions_boundary_when_given, label: terraform test}
       - control: The deploy document tells the reader to scope the deploy role to the two buckets, one role and one policy.
         evidence:
           - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: Not `AdministratorAccess`}
     residual: >-
-      The role the module creates has no permissions boundary, and the document does not ask for one. The checks
-      above judge the code before the merge. Nothing limits what the deploy role can write into the policy
-      afterwards.
+      The boundary is optional in the module and present only if a deployment follows the document, and no IAM
+      evaluation has been done. Within the boundary, a merged change can still widen what the reader role may do.
     finding: F-CB-3
 
   - id: CB-13
@@ -404,9 +432,13 @@ threats:
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: None of the security settings below is a variable}
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_wildcard_reader_principal, label: terraform test}
+      - control: The documented deploy scans the saved plan with Checkov and then applies that same file.
+        evidence:
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: terraform show -json deploy.tfplan > deploy.plan.json}
+          - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: terraform apply -input=false deploy.tfplan}
     residual: >-
-      The gate scans a plan made from offline.tfvars without credentials. The documented deploy applies a plan made
-      from production.tfvars that no scanner reads. A comment in the document admits it.
+      Documentation only. The deploy's plan scan runs Checkov directly, so it lacks demo.py's check that each custom
+      rule gave a result on every resource, which the document states.
     finding: F-CB-3
 
   - id: CB-14
@@ -444,6 +476,32 @@ threats:
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: kms_key_switches_data_bucket_to_sse_kms, label: terraform test}
 
+  - id: CB-16
+    title: A wrong admin list locks every identity, including the one running Terraform, out of the bucket's configuration
+    element: D1
+    stride: D
+    likelihood: 1
+    impact: 2
+    rationale: >-
+      Introduced by the fix for F-CB-1, and only when the lock is switched on. A typo, a role that is renamed, or
+      forgetting the role that runs Terraform makes the policy deny every configuration change to everyone. Data
+      stays readable and nothing is deleted. The way back is the account root user, which AWS documents for exactly
+      this.
+    status: partial
+    mitigations:
+      - control: The admin list rejects wildcards and anything that is not an IAM role.
+        evidence:
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_wildcard_admin_role, label: terraform test}
+          - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_admin_that_is_not_a_role, label: terraform test}
+      - control: The README warns that the role running Terraform must be listed, and gives the root-user recovery.
+        evidence:
+          - {repo: cloud-baseline, path: README.md, contains: "read the lockout warning first."}
+          - {repo: cloud-baseline, path: README.md, contains: account root user and delete the bucket policy.}
+    residual: >-
+      Nothing checks that the listed roles exist, or that the role running the plan is among them. A mistake shows
+      only when the next apply fails, after the policy is in place.
+    finding: F-CB-6
+
 kill_chains:
   - id: KC-CB-1
     title: Stolen credentials of an over-privileged identity in the account
@@ -476,7 +534,7 @@ kill_chains:
         attack: [T1685.002]
         outcome: proceeds
         threat: CB-05
-        note: Nothing denies configuration changes.
+        note: Nothing denies them in the default configuration. With admin_role_arns set, the bucket policy would deny both to this identity; the scanned example does not set it.
       - stage: command-and-control
         action: No channel is needed. The AWS API is the channel.
         outcome: not-applicable
@@ -515,7 +573,7 @@ kill_chains:
         action: A maintainer merges anyway, persuaded that the failures are noise or not reading them.
         outcome: proceeds
         threat: CB-09
-        note: No ruleset makes the check required (F-CB-4). The push to main runs CI again and fails again, after the change has landed.
+        note: The ruleset that would make the check required is committed but not applied (F-CB-4). The push to main runs CI again and fails again, after the change has landed.
       - stage: command-and-control
         action: No channel is needed.
         outcome: not-applicable
@@ -526,10 +584,11 @@ kill_chains:
         note: There is no apply job, so a person has to run the apply. An account-level public access block, out of scope here, would still refuse the public policy.
 
 holds_up:
-  - Public exposure. Four fixed settings, no ACLs, three scanners and a negative control make a change that exposes the bucket fail loudly (CB-01, KC-CB-2). Without a ruleset, failing loudly is as far as it goes (F-CB-4).
+  - Public exposure. Four fixed settings, no ACLs, three scanners and a negative control make a change that exposes the bucket fail loudly (CB-01, KC-CB-2). Until the committed ruleset is applied, failing loudly is as far as it goes (F-CB-4).
   - Transport. The TLS deny is on both buckets and checked by a custom rule written because the built-in one misses private buckets (CB-02).
   - CI supply chain. Every download is pinned by hash or digest, so no tool can be swapped after it was chosen, and the job holds no cloud credential (CB-10, partly mitigated).
-  - Input validation. A caller cannot pass a wildcard or account-root principal, and no security setting is an input at all (CB-03, CB-13).
+  - Input validation. A caller cannot pass a wildcard or account-root principal, a cross-account reader without an external id, or a wildcard or non-role admin, and no security setting is an input at all (CB-03, CB-13, CB-16).
+  - The admin lock's action list. Every non-read bucket action in AWS's machine-readable S3 reference is classified as denied or left alone, each with a reason, and a test fails if main.tf and the list differ. It is opt-in, which is the gap that remains (CB-05).
 
 findings:
   - id: F-CB-1
@@ -560,6 +619,19 @@ findings:
       each in security_properties.tftest.hcl and add a matching failure to examples/insecure. Check each condition
       key against the S3 documentation before relying on it, because none of this has been evaluated by AWS.
 
+    resolution:
+      status: partly-resolved
+      note: >-
+        An optional admin lock now denies every bucket configuration action in a list classified against AWS's S3
+        service reference, plus deleting object versions and logs, to every identity not listed. What remains: it is
+        off by default and the scanned example does not set it, so a default deployment still has the gap; uploads
+        with a customer-provided key are not denied; none of it has been evaluated by AWS; and a wrong list is a
+        lockout (CB-16, F-CB-6).
+      evidence:
+        - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyConfigChangesExceptAdmins}
+        - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: admin_lock_denies_everyone_but_the_named_roles, label: terraform test}
+        - {repo: cloud-baseline, path: README.md, contains: Admin lock is off by default.}
+
   - id: F-CB-2
     rank: 5
     severity: medium
@@ -584,6 +656,14 @@ findings:
       unreadable by everyone. State in the README that without it the bucket is as private as the account's least
       careful S3 grant.
 
+    resolution:
+      status: open
+      note: >-
+        Not built. The README's known limits now say it plainly: any identity in the account with broad S3 read in its
+        own policy can read the bucket, and the admin lock's pattern would extend to reads.
+      evidence:
+        - {repo: cloud-baseline, path: README.md, contains: Who may read the data bucket.}
+
   - id: F-CB-3
     rank: 7
     severity: medium
@@ -591,8 +671,8 @@ findings:
     repos: [cloud-baseline]
     threats: [CB-11, CB-12, CB-13]
     evidence:
-      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "repo:<owner>/cloud-baseline:environment:production"}
-      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: A real pipeline would scan deploy.tfplan}
+      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: "repo:<owner>@<owner_id>/cloud-baseline@<repo_id>:environment:production"}
+      - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: terraform show -json deploy.tfplan}
       - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: 'resource "aws_iam_role" "reader"'}
     known: >-
       Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The
@@ -609,6 +689,20 @@ findings:
       comment. Require a permissions boundary on the reader role in the deploy role's policy (a condition on
       iam:PermissionsBoundary for the role actions) and add a permissions_boundary_arn variable to the module so the
       role is created with it.
+
+    resolution:
+      status: resolved
+      note: >-
+        docs/deploy-with-oidc.md now limits the production environment to main with a deployment-branch policy and a
+        ref check in the job, scans the saved plan and applies that same file, and requires a permissions boundary on
+        the deploy role and on every role it creates; the module gained reader_permissions_boundary_arn for that. It
+        is documentation, as it was: nothing is wired up or evaluated by AWS, and its plan scan lacks one check
+        demo.py adds.
+      evidence:
+        - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: '"custom_branch_policies": true'}
+        - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: terraform apply -input=false deploy.tfplan}
+        - {repo: cloud-baseline, path: docs/deploy-with-oidc.md, contains: '"iam:PermissionsBoundary"'}
+        - {repo: cloud-baseline, path: modules/secure-bucket/variables.tf, contains: 'variable "reader_permissions_boundary_arn"'}
 
   - id: F-CB-4
     rank: 8
@@ -635,6 +729,17 @@ findings:
       each README that it is committed and not yet applied. For secure-app this matters most if the owner ever
       switches to deploying from GitHub.
 
+    resolution:
+      status: partly-resolved
+      note: >-
+        Both repositories now commit a branch ruleset with no bypass actors that requires their CI job, each with a
+        check that the required name matches the workflow. Neither ruleset is applied, so today a red check still
+        blocks nothing.
+      evidence:
+        - {repo: cloud-baseline, path: .github/rulesets/main.json, contains: '"context": "Offline checks and policy gate"'}
+        - {repo: cloud-baseline, path: tests/test_workflow.py, contains: test_ruleset_requires_exactly_the_checks_the_workflow_produces, label: test}
+        - {repo: secure-app, path: .github/rulesets/main.json, contains: '"bypass_actors": []'}
+
   - id: F-CB-5
     rank: 10
     severity: low
@@ -654,3 +759,37 @@ findings:
       true, and require an external id condition in that case. Add an optional require_mfa variable that adds an
       aws:MultiFactorAuthPresent condition, for use when a user is trusted. Consider a condition on
       sts:RoleSessionName or sts:SourceIdentity so the access log names a person.
+    resolution:
+      status: partly-resolved
+      note: >-
+        A principal in another account is now rejected unless reader_external_id is set, and the trust policy then
+        requires it. MFA and session-name conditions are described in the README, not built.
+      evidence:
+        - {repo: cloud-baseline, path: modules/secure-bucket/tests/input_validation.tftest.hcl, contains: rejects_cross_account_reader_without_external_id, label: terraform test}
+        - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: external_id_is_required_in_the_trust_policy_when_set, label: terraform test}
+        - {repo: cloud-baseline, path: modules/secure-bucket/iam.tf, contains: sts:ExternalId}
+
+  - id: F-CB-6
+    rank: 15
+    severity: low
+    title: Nothing checks that the role running Terraform is in the admin list before the lock is applied
+    repos: [cloud-baseline]
+    threats: [CB-16]
+    evidence:
+      - {repo: cloud-baseline, path: README.md, contains: "read the lockout warning first."}
+      - {repo: cloud-baseline, path: modules/secure-bucket/variables.tf, contains: 'variable "admin_role_arns"'}
+    known: >-
+      Yes, as a warning. The README says the role running Terraform must be listed or its next apply fails, and gives
+      the root-user recovery. Nothing enforces it.
+    reasoning: >-
+      Low. Introduced by the fix for F-CB-1, opt-in, no data is lost, and the recovery is documented. It is listed
+      because the failure is easy to cause and is found at the worst moment, after the policy is live.
+    suggested_change: >-
+      When admin_role_arns is set, read the caller with data "aws_caller_identity" and data
+      "aws_iam_session_context", and add a precondition on the bucket policy that the caller's issuer ARN is in the
+      list, so the plan fails before the lock is applied. The offline plan has no real caller, so the check would
+      need to be skipped there, and that skip stated. Check both data sources against the AWS provider documentation
+      first.
+    resolution:
+      status: open
+      note: Found by modelling the pinned commit. Not yet sent to the repository.
