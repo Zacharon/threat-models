@@ -39,6 +39,7 @@ edit the modelled repositories. Say what was and was not validated.
 | Kill chain diagrams are flowcharts generated from the steps | Hand-written sequence diagrams | One generator, one syntax to validate, colour by outcome |
 | Risk is likelihood 1 to 3 times impact 1 to 3, rated with existing controls, with a required sentence of reasoning | CVSS; DREAD; a bare High, Medium, Low | CVSS scores vulnerabilities, not design threats. A three by three scale is coarse enough to defend and the sentence is what a reader can argue with |
 | Finding severity is separate from threat risk, and each finding has a required `known` field | Reuse the risk score; list gaps without saying whether the repository already admits them | Severity is about what the change is worth. `known` stops a limit the author already wrote down from being presented as a discovery |
+| Each finding carries a `resolution` (resolved, partly resolved or open) with a note and evidence at the pinned commit | Delete a finding once it is fixed; keep fixes in a separate changelog | The findings were sent to the modelled repositories and acted on. Deleting them would hide what the modelling found; a changelog would drift. The validator requires evidence for anything not open, and refuses a gap threat whose finding is marked resolved |
 | Findings carry a global `rank`, and ranks must follow severity | Sort by severity and id | "Most serious first" needs an order inside each severity, and that is a judgement that should be written down |
 | The finding about missing branch rulesets lives in the cloud-baseline model and names two repositories | A fourth model for cross-repository findings | It belongs to a threat row in that model. A finding lists the repositories it applies to |
 | Negative controls are one valid fixture plus files that each describe one change to it | Twelve full copies of a model | Each control shows the single fault that must be caught, and a fixture cannot fail for an unrelated reason without the test noticing: it asserts that only the expected check failed |
@@ -190,6 +191,50 @@ Found by me while rechecking after the review, not by the reviewer:
     test moves a stand-in repository forward by one commit and requires the
     committed record to stay the same.
 
+### Re-pin to the modelled repositories' final commits
+
+The orchestrator sent final commit ids after those repositories had worked
+through the findings (secure-app 6c8084b, secure-pipeline abf7b6a,
+cloud-baseline fb91d61). I re-pinned, re-read every threat and finding
+against the code at those commits, and recorded a resolution for each
+finding. What went wrong or needed correcting:
+
+19. **Twelve evidence pointers stopped resolving.** Renamed tests (three),
+    rewritten documents (five), a renamed constant (two), a changed request
+    shape and a changed store lookup. The validator listed each one, which is
+    what it is for.
+    Each was re-pointed to the new text, or the row was rewritten where the
+    control itself had changed.
+20. **My suggested fix for F-SA-3 was worse than the one built.** I proposed a
+    short checksum in the link fragment. The repository instead derived a
+    verifier from the key and had the server check it before claiming
+    anything, which also stops an id alone from burning a secret. The
+    resolution note says so.
+21. **Several rows were out of date in ways no pointer caught.** SP-09 said
+    vulnerabilities with no published fix do not fail the build; at the new
+    commit they do (`unfixed = "fail"`). KC-SP-2 said nothing flags
+    `continue-on-error`. SA-13 did not know about the verifier. A pointer
+    only checks that its own text is still there, so a row can go stale
+    around a pointer that still resolves. Every row was re-read for that
+    reason, not only the twelve that failed.
+22. **The fixes introduced risks, and two of them are new findings.**
+    SP-14: the admin bypass on the new code-owner ruleset is the normal path
+    for a solo owner (accepted). SA-19 and F-SA-5: every function falls back
+    to the preview store when Netlify gives no deploy context, and Netlify
+    does not document whether scheduled functions get one. CB-16 and F-CB-6:
+    the opt-in admin lock locks out the role running Terraform if it is not
+    listed, and nothing checks that before the apply. I also examined the
+    claim markers now kept for an hour after expiry, and found no threat:
+    they exist only for ids that were really read.
+23. **Ratings moved both ways.** Down: SP-02 (likelihood 2 to 1), SA-03 (2 to
+    1), SA-12 (impact 2 to 1), CB-11 (likelihood 2 to 1), CB-12 (impact 3 to
+    2). Up or new: SP-14 High, SA-19 Low, CB-16 Low. CB-05 stays High
+    although the admin lock exists, because the lock is off by default and a
+    default deployment still has the gap. On the question I raised in round
+    2, F-CB-3's severity stays medium: it rated the value of the change to a
+    document, and CB-12, the row that had become High, is now Medium (4) with
+    the boundary.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 
@@ -216,6 +261,7 @@ repository root with the environment active.
 | Text and JSON come from the same result | `python -m pytest -q tests/test_docs_and_cli.py -k json` | Passes |
 | The workflow pins actions and has a read-only token | `python -m pytest -q tests/test_repository.py -k workflow` and `actionlint` | Passes, and actionlint prints nothing |
 | No machine path or private name in any file | `python -m pytest -q tests/test_repository.py -k machine_path` | Passes |
+| Each finding's status at the pinned commit | `python demo.py --require-siblings`, then read FINDINGS.md | Every resolved or partly resolved finding names files at the pinned commit, and the evidence line counts them. A finding with no status, or called resolved with no evidence, fails the run (`tests/fixtures/bad/13` to `15`) |
 | The whole suite | `python -m pytest -q` | All pass. Tests that need the modelled repositories or the Mermaid parser are listed as skipped when those are absent |
 
 Fresh-clone check: recorded at the end of this file.
