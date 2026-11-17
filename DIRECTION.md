@@ -281,6 +281,15 @@ Fresh-clone check: recorded at the end of this file.
 
 ## Fresh-clone check
 
+Fourth run, after the re-pin, at commit 16493d4, same method, with all three
+modelled repositories checked out at their pinned commits: `python demo.py`
+without them or the parser PASS, with 246 pointers reported as not checked;
+with both, PASS, 246 of 246 resolved, 13 diagrams parsed by mermaid 12.3.0,
+and `git status` empty afterwards; `--check --json` verdict "pass", 10
+checks, 18 negative controls, nothing skipped; pytest 75 passed with the
+modelled repositories, 73 passed and 2 skipped without. The clone was
+deleted afterwards.
+
 Second run, after the cross-vendor review fixes, at commit 138b7b3. Same
 method as the first run below. Results: `python demo.py` without the
 modelled repositories or the parser PASS, with 155 pointers reported as not
