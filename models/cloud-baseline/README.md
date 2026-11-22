@@ -4,7 +4,7 @@
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-Modelled repository: `cloud-baseline` at commit `9ec2c931f00ca328c376a7f79268e3484ee41357`. Every evidence path below is `cloud-baseline/<path>` at that commit and is checked by `python demo.py`.
+Modelled repository: `cloud-baseline` at commit `937795a9bc5332a3d994a1b4c34615f2075ea078`. Every evidence path below is `cloud-baseline/<path>` at that commit and is checked by `python demo.py`.
 
 **Nothing has been applied to AWS and no account exists for this work. The AWS half of this model describes what the Terraform would create. The deploy path is a document in the repository, not a workflow.**
 
