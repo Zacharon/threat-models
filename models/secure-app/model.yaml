@@ -80,6 +80,7 @@ flows:
   - {id: F19, from: P8, to: P3, label: static files and function bundles}
   - {id: F20, from: X4, to: D2, label: kill switch through the CLI}
   - {id: F21, from: P5, to: D5, label: "create-only write, draft and branch deploys of this code"}
+  - {id: F22, from: P6, to: D5, label: "verify, claim, recheck, delete, draft and branch deploys of this code"}
 
 attack:
   T1078.004:
@@ -322,7 +323,7 @@ threats:
         evidence:
           - {repo: secure-app, path: public/_headers, contains: "Strict-Transport-Security: max-age=63072000"}
           - {repo: secure-app, path: src/server/http.js, contains: Strict-Transport-Security}
-      - control: Requests carry no key and no plaintext, only the ciphertext and its metadata, and AES-GCM rejects a changed ciphertext or IV.
+      - control: A create request carries the ciphertext, IV, lifetime, format version and verifier hash; a reveal request carries the id and the verifier. Neither carries the key or the plaintext, and AES-GCM rejects a changed ciphertext or IV.
         evidence:
           - {repo: secure-app, path: public/js/crypto.js, contains: authentication failed}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-08, label: check SC-08}
@@ -361,8 +362,7 @@ threats:
           - {repo: secure-app, path: scripts/purge.mjs, contains: "Owner's purge: delete stored secrets whose expiry falls in a range"}
           - {repo: secure-app, path: test/handlers.test.js, contains: purge selects stored secrets by expiry range and never claim markers, label: test}
     residual: >-
-      The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps
-      intake closed until it expires or the owner purges it, and a purge also deletes real users' unread secrets in
+      The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps intake closed until it expires and sweeps have deleted enough of it, or the owner purges it, and a purge also deletes real users' unread secrets in
       the chosen range. The purge's Netlify CLI calls have not been run. The threshold is checked hourly, so the
       store can overshoot it between sweeps.
     finding: F-SA-4

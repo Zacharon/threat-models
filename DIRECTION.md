@@ -297,6 +297,13 @@ then a code review) found these here.
     says that "every path the gate reads" was not true of the repository
     root before that fix, a gap this model did not find.
 
+31. **A review of the item 28 repairs found one more gap in the same
+    place.** The model drew the drafts' create path to the second store
+    (F21) but sent every reveal to the production store, and SA-08 described
+    every request as ciphertext and metadata, although a reveal carries the
+    id and the verifier. F22 now draws the reveal path to the second store,
+    and SA-08 names both request shapes.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 
