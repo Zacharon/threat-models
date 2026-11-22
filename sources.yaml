@@ -15,10 +15,10 @@
 # would be dead.
 repos:
   secure-app:
-    commit: cce006421fdc7e14a0fca7371bbc4b14f0653dce
+    commit: b7ede54abce555f2c1f179f08257e5c92be65f22
     url: null
   secure-pipeline:
-    commit: 4b78b24acbb73d41a2e4a8bdb4363bec4aa91a7a
+    commit: 500daeaeb7e4395d25ef2f196c1db88a71c8e9fa
     url: null
   cloud-baseline:
     commit: ffd7934061148c923f41109df6787ca127955975

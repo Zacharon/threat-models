@@ -313,7 +313,12 @@ then a code review) found these here.
     purge reopens intake. They now follow secure-app's code: the first sweep
     whose count is below the threshold clears the brake, a purge lowers that
     count, and the owner's switch still governs intake. Re-pinned to the
-    follow-up commits of secure-app and secure-pipeline.
+    follow-up commits of secure-app and secure-pipeline. A review of that
+    change found the wording still too broad: the brake goes only when that
+    sweep's delete of it succeeds, and a purge deletes selected secret
+    records while claim markers and keys whose delete failed still count.
+    SA-09 says both; re-pinned again to the commits that fixed the same
+    sentences in secure-app and secure-pipeline.
 
 Things that are limits and not mistakes are in the README under "What this
 does not prove".

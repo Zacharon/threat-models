@@ -352,7 +352,7 @@ threats:
       - control: Creates are limited per client address.
         evidence:
           - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
-      - control: An hourly sweep deletes what expired and sets a brake that closes intake at a threshold, counting unexpired secret records plus the expired keys it could not delete in that run. The first sweep whose count is below the threshold clears the brake. The owner can close it by hand, with a switch the sweep never touches.
+      - control: An hourly sweep deletes what expired and sets a brake that closes intake at a threshold, counting unexpired secret records plus the expired keys it could not delete in that run. A sweep whose count is below the threshold deletes the brake; if that delete fails, the brake stays. The owner can close it by hand, with a switch the sweep never touches.
         evidence:
           - {repo: secure-app, path: src/server/store.js, contains: "intakeThreshold: 5000"}
           - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:set secrets meta/closed yes"}
@@ -362,7 +362,7 @@ threats:
           - {repo: secure-app, path: scripts/purge.mjs, contains: "Owner's purge: delete stored secrets whose expiry falls in a range"}
           - {repo: secure-app, path: test/handlers.test.js, contains: purge selects stored secrets by expiry range and never claim markers, label: test}
     residual: >-
-      The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps the brake set until a sweep counts fewer than the threshold, after the junk has expired and been deleted or after the owner purges it, and intake also stays closed while the owner's switch is set. A purge also deletes real users' unread secrets in
+      The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps the brake set until a sweep counts fewer than the threshold, once enough of the junk has expired and been deleted or been purged (a purge deletes selected secret records; claim markers and keys whose delete failed still count), and that sweep deletes the brake, and intake also stays closed while the owner's switch is set. A purge also deletes real users' unread secrets in
       the chosen range. The purge's Netlify CLI calls have not been run. The threshold is checked hourly, so the
       store can overshoot it between sweeps.
     finding: F-SA-4
