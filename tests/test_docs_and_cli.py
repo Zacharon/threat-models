@@ -181,3 +181,31 @@ def test_a_modelled_repository_gaining_a_commit_does_not_change_the_committed_re
 def test_replace_block_refuses_a_readme_without_markers():
     with pytest.raises(ValueError, match="no 'numbers' block markers"):
         render.replace_block("# no markers here\n", "numbers", "x")
+
+
+def test_a_file_cited_twice_is_listed_once():
+    """Two pointers into one file (different quoted text) name the file once.
+
+    Before this was fixed, FINDINGS.md printed lines such as
+    "`secure-pipeline/README.md`, `secure-pipeline/README.md`".
+    """
+    repos = {"secure-app": {"commit": "0" * 40, "url": None}}
+    pointers = [
+        {"repo": "secure-app", "path": "README.md", "contains": "first"},
+        {"repo": "secure-app", "path": "src/a.js", "contains": "x"},
+        {"repo": "secure-app", "path": "README.md", "contains": "second"},
+        {"repo": "secure-app", "path": "test/a.test.js", "contains": "y", "label": "test"},
+    ]
+    assert render.pointer_list(pointers, repos) == (
+        "`secure-app/README.md`, `secure-app/src/a.js`, `secure-app/test/a.test.js` (test)"
+    )
+    threat = {"status": "mitigated", "mitigations": [{"control": "A control.", "evidence": pointers}]}
+    assert render.mitigation_cell(threat, repos).count("`secure-app/README.md`") == 1
+
+
+def test_generated_finding_lists_repeat_no_file():
+    text = (ROOT / "FINDINGS.md").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith(("- Where it can be seen: ", "- What shows it: ")):
+            items = line.split(": ", 1)[1].split(", ")
+            assert len(items) == len(set(items)), line

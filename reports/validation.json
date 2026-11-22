@@ -107,12 +107,12 @@
     "failed": 0,
     "repos": {
       "cloud-baseline": {
-        "commit": "fb91d61f5d9113507307f38243adf024aa579c46",
+        "commit": "5dc445dfe959894f38257abc94ca911975d09be8",
         "present": true,
         "commit_found": true
       },
       "secure-app": {
-        "commit": "6c8084b9e83f1a23c2ca8866a21d8309664451c4",
+        "commit": "3d15ec495d4280bff8954f1637103e4ef446af73",
         "present": true,
         "commit_found": true
       },
@@ -224,7 +224,7 @@
       "fixture": "bad/04-dangling-evidence.yaml",
       "expect_check": "evidence",
       "status": "pass",
-      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 6c8084b9e83f"
+      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 3d15ec495d42"
     },
     {
       "fixture": "bad/05-evidence-text-missing.yaml",
