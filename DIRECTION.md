@@ -308,6 +308,13 @@ then a code review) found these here.
     hourly threshold. It now says the threshold brake closes intake, which a
     below-threshold sweep lifts.
 
+33. **Follow-up round, 2026-11-22.** A third review found SA-09's mitigation
+    and residual still saying the sweep counts unread secrets and that a
+    purge reopens intake. They now follow secure-app's code: the first sweep
+    whose count is below the threshold clears the brake, a purge lowers that
+    count, and the owner's switch still governs intake. Re-pinned to the
+    follow-up commits of secure-app and secure-pipeline.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 
