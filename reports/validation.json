@@ -112,12 +112,12 @@
         "commit_found": true
       },
       "secure-app": {
-        "commit": "cce006421fdc7e14a0fca7371bbc4b14f0653dce",
+        "commit": "b7ede54abce555f2c1f179f08257e5c92be65f22",
         "present": true,
         "commit_found": true
       },
       "secure-pipeline": {
-        "commit": "4b78b24acbb73d41a2e4a8bdb4363bec4aa91a7a",
+        "commit": "500daeaeb7e4395d25ef2f196c1db88a71c8e9fa",
         "present": true,
         "commit_found": true
       }
@@ -224,7 +224,7 @@
       "fixture": "bad/04-dangling-evidence.yaml",
       "expect_check": "evidence",
       "status": "pass",
-      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit cce006421fdc"
+      "seen": "minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit b7ede54abce5"
     },
     {
       "fixture": "bad/05-evidence-text-missing.yaml",
