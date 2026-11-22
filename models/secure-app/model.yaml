@@ -59,15 +59,15 @@ elements:
 flows:
   - {id: F1, from: X1, to: P1, label: plaintext typed}
   - {id: F2, from: P3, to: P1, label: pages and scripts}
-  - {id: F3, from: P1, to: P4, label: "POST ciphertext, IV, lifetime"}
+  - {id: F3, from: P1, to: P4, label: "POST ciphertext, IV, lifetime, verifier hash"}
   - {id: F4, from: P4, to: P5, label: requests under the limit}
   - {id: F5, from: P5, to: D2, label: create-only write}
   - {id: F6, from: P1, to: D1, label: link with id and key in the fragment}
   - {id: F7, from: D1, to: P2, label: link opened}
   - {id: F8, from: P3, to: P2, label: pages and scripts}
-  - {id: F9, from: P2, to: P4, label: POST id after a click}
+  - {id: F9, from: P2, to: P4, label: "POST id and verifier after a click"}
   - {id: F10, from: P4, to: P6, label: requests under the limit}
-  - {id: F11, from: P6, to: D2, label: "read, claim, delete"}
+  - {id: F11, from: P6, to: D2, label: "verify, claim, recheck, delete"}
   - {id: F12, from: P6, to: P2, label: ciphertext and IV}
   - {id: F13, from: P2, to: X2, label: plaintext shown}
   - {id: F14, from: P7, to: D2, label: delete expired and set the intake flag}
@@ -275,7 +275,7 @@ threats:
       server, so this row is only as strong as SA-01.
     status: mitigated
     mitigations:
-      - control: The browser encrypts before sending, and only the ciphertext, IV and lifetime are in the request.
+      - control: The browser encrypts before sending. The request carries the ciphertext, IV, lifetime and the hash of a verifier derived from the key, never the key or the plaintext.
         evidence:
           - {repo: secure-app, path: public/js/api.js, contains: "{ v, ciphertext, iv, ttl, verifierHash }"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-09, label: check SC-09}

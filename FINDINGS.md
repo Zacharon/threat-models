@@ -31,10 +31,10 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Severity: High
 - Repository: `secure-pipeline`
 - Threat rows: SP-01, SP-09, SP-13 in [models/secure-pipeline](models/secure-pipeline/README.md)
-- Where it can be seen: `secure-pipeline/.github/rulesets/main.json`, `secure-pipeline/.github/rulesets/main.json`, `secure-pipeline/.github/workflows/security-gate.yml`
+- Where it can be seen: `secure-pipeline/.github/rulesets/main.json`, `secure-pipeline/.github/workflows/security-gate.yml`
 - Already known when found: Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull request can change and still pass, and it describes the policy checks as protection against "a quiet edit".
 - Status at the pinned commit: **Partly resolved.** CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate proof against "a quiet edit".
-- What shows it: `secure-pipeline/.github/CODEOWNERS`, `secure-pipeline/.github/rulesets/gate-code-owners.json`, `secure-pipeline/tests/test_workflow_and_ruleset.py` (test), `secure-pipeline/README.md`, `secure-pipeline/README.md`
+- What shows it: `secure-pipeline/.github/CODEOWNERS`, `secure-pipeline/.github/rulesets/gate-code-owners.json`, `secure-pipeline/tests/test_workflow_and_ruleset.py` (test), `secure-pipeline/README.md`
 
 **Why this severity.** High. The repository's claim is that risky code cannot reach main. Every check that enforces it (the workflow, gate/, the tests, policy.toml, exceptions.toml, tools.toml) is read from the pull request being judged. One merged pull request that edits any of them turns the control off for every later change, with green checks throughout. For a solo repository the person who can do this is the owner or whoever holds the owner's token, which is why this is a design limit to state plainly, not a bug to patch.
 
@@ -111,7 +111,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Severity: Medium
 - Repository: `secure-app`
 - Threat rows: SA-03 in [models/secure-app](models/secure-app/README.md)
-- Where it can be seen: `secure-app/netlify/functions/reveal.mjs`, `secure-app/docs/deploy.md`, `secure-app/docs/deploy.md`
+- Where it can be seen: `secure-app/netlify/functions/reveal.mjs`, `secure-app/docs/deploy.md`
 - Already known when found: No. docs/deploy.md says stored secrets live in the site-wide store and survive a rollback, but draws no security conclusion from it. The app's threat model has no row for it.
 - Status at the pinned commit: **Partly resolved.** Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has been observed on Netlify, and the fallback added a smaller gap (F-SA-5).
 - What shows it: `secure-app/src/server/store.js`, `secure-app/test/policy.test.js` (test), `secure-app/docs/operations.md`, `secure-app/docs/deploy.md`
@@ -127,10 +127,10 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Severity: Medium
 - Repository: `cloud-baseline`
 - Threat rows: CB-11, CB-12, CB-13 in [models/cloud-baseline](models/cloud-baseline/README.md)
-- Where it can be seen: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/iam.tf`
+- Where it can be seen: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/iam.tf`
 - Already known when found: Partly. The document is marked as never run, and a comment admits that the applied plan is not scanned. The branch restriction and the permissions boundary are not mentioned.
 - Status at the pinned commit: **Resolved.** docs/deploy-with-oidc.md now limits the production environment to main with a deployment-branch policy and a ref check in the job, scans the saved plan and applies that same file, and requires a permissions boundary on the deploy role and on every role it creates; the module gained reader_permissions_boundary_arn for that. It is documentation, as it was: nothing is wired up or evaluated by AWS, and its plan scan lacks one check demo.py adds.
-- What shows it: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/variables.tf`
+- What shows it: `cloud-baseline/docs/deploy-with-oidc.md`, `cloud-baseline/modules/secure-bucket/variables.tf`
 
 **Why this severity.** Medium. It is a document, so nothing is exposed today. It is the pattern a reader would copy, and it has three holes. GitHub's documentation says the token subject carries the environment and not the branch when a job uses an environment, so the trust policy shown accepts a run of an edited workflow from any branch once a reviewer approves it. The plan that is applied comes from a variable file the gate never sees. And a deploy role that may edit one IAM role and one policy can write any permission into them.
 
@@ -207,7 +207,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Severity: Low
 - Repository: `secure-app`
 - Threat rows: SA-09 in [models/secure-app](models/secure-app/README.md)
-- Where it can be seen: `secure-app/src/server/store.js`, `secure-app/netlify/functions/create.mjs`, `secure-app/docs/operations.md`, `secure-app/docs/operations.md`
+- Where it can be seen: `secure-app/src/server/store.js`, `secure-app/netlify/functions/create.mjs`, `secure-app/docs/operations.md`
 - Already known when found: Mostly. The app's threat model says many addresses can fill the cap and that it is checked hourly (T15). It does not say how long intake then stays closed. docs/operations.md describes emptying the store by hand (list it, delete the keys) as part of taking the service down, which removes the junk and every real unread secret with it. There is no command that removes only the junk.
 - Status at the pinned commit: **Partly resolved.** scripts/purge.mjs deletes stored secrets whose expiry falls in a chosen range, never claim markers, and prints a plan unless confirmed. docs/operations.md documents it with its cost: it also deletes real unread secrets in that range. What remains: its Netlify CLI calls have not been run and the JSON it parses has not been seen, and the seven-day lifetime is still accepted when the store is near the threshold.
 - What shows it: `secure-app/scripts/purge.mjs`, `secure-app/test/handlers.test.js` (test), `secure-app/docs/operations.md`
@@ -226,7 +226,7 @@ Severity is the author's judgement, reasoned in each entry. Nothing here was exp
 - Where it can be seen: `secure-pipeline/gate/scanners.py`, `secure-pipeline/README.md`
 - Already known when found: No. The README mentions GitHub push protection only to explain why the fixture key is shaped the way it is.
 - Status at the pinned commit: **Resolved.** The README now says to rotate a committed secret first and clean history second, and that GitHub's push protection, on by default for personal accounts, blocks many provider-format secrets before the push.
-- What shows it: `secure-pipeline/README.md`, `secure-pipeline/README.md`
+- What shows it: `secure-pipeline/README.md`
 
 **Why this severity.** Low. The repository holds no secrets and the scan works as designed. The gap is in what a reader takes from a red secrets check: on a public repository the secret was exposed at push time, and blocking the merge does not change that.
 

@@ -23,8 +23,8 @@ Verdict: **PASS**
 
 | Repository | Pinned commit | On disk | Commit found |
 |---|---|---|---|
-| `cloud-baseline` | `fb91d61f5d9113507307f38243adf024aa579c46` | yes | yes |
-| `secure-app` | `6c8084b9e83f1a23c2ca8866a21d8309664451c4` | yes | yes |
+| `cloud-baseline` | `5dc445dfe959894f38257abc94ca911975d09be8` | yes | yes |
+| `secure-app` | `3d15ec495d4280bff8954f1637103e4ef446af73` | yes | yes |
 | `secure-pipeline` | `dfdd97b784303839d891ce23ab2e579155798a26` | yes | yes |
 
 Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained commits since gives the same result. Whether each one is checked out at its pinned commit is printed by the run and not recorded here, so that this file does not change when another repository does.
@@ -39,7 +39,7 @@ Each fixture under `tests/fixtures/bad/` breaks one rule. The control passes onl
 | `bad/01-fake-technique.yaml` | attack | PASS | minimal: technique T9999: not in the ATT&CK 20.1 snapshot |
 | `bad/02-retired-technique.yaml` | attack | PASS | minimal: technique T1562.008: revoked or deprecated in ATT&CK 20.1 |
 | `bad/03-wrong-technique-name.yaml` | attack | PASS | minimal: technique T1190: name is 'Drive-by Compromise', the snapshot says 'Exploit Public-Facing Application' |
-| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 6c8084b9e83f |
+| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit 3d15ec495d42 |
 | `bad/05-evidence-text-missing.yaml` | evidence | PASS | minimal: threat M-01: secure-app/README.md exists but does not contain: this sentence is not in the file 7f3a91 |
 | `bad/06-no-status.yaml` | status | PASS | minimal: threat M-01: no status. Use one of mitigated, partial, gap, accepted |
 | `bad/07-mitigation-without-evidence.yaml` | status | PASS | minimal: threat M-01: mitigation #1 has no evidence pointer. Link it to a file or mark the threat as a gap |

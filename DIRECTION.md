@@ -244,6 +244,34 @@ finding. What went wrong or needed correcting:
     pointers). Its status stays partly resolved: the README now states the
     limit, but the limit itself is unchanged.
 
+### Review pass, 2026-11-20
+
+A review pass over all six portfolio repositories (claims against evidence,
+then a code review) found these here.
+
+25. **Three secure-app flows still described the app before the verifier.**
+    F3 carried "ciphertext, IV, lifetime" with no verifier hash, F9 "id after
+    a click" with no verifier, and F11 "read, claim, delete" with neither the
+    verifier check nor the recheck after the claim. SA-06's control said only
+    the ciphertext, IV and lifetime are in the request, while its own
+    evidence string quotes the request shape with `verifierHash`. Item 21
+    above warned that a row can go stale around a pointer that still
+    resolves; flow labels have no pointer at all, so nothing could catch
+    this. The labels and the control text now match the code.
+26. **Generated lists named one file twice.** Two pointers into one file, for
+    different quoted text, printed the same path twice ("Where it can be
+    seen: `secure-pipeline/README.md`, `secure-pipeline/README.md`"). The
+    renderer now lists each file once (`pointer_list` in `tm/render.py`).
+    `test_a_file_cited_twice_is_listed_once` fails without that change and
+    `test_generated_finding_lists_repeat_no_file` checks the committed
+    FINDINGS.md.
+27. **Re-pinned to two documentation-only commits.** secure-app and
+    cloud-baseline each corrected wording in the same review pass. Their
+    diffs touch only `docs/threat-model.md` and DIRECTION.md (secure-app)
+    and `docs/deploy-with-oidc.md` and DIRECTION.md (cloud-baseline). Every
+    pointer was re-checked at the new commits, and the rows that cite those
+    documents were re-read against the new text.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 

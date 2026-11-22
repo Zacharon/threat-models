@@ -49,10 +49,25 @@ def pointer_text(pointer: dict, repos: dict) -> str:
     return text
 
 
+def pointer_list(pointers: list, repos: dict) -> str:
+    """Comma-separated pointers, each file named once.
+
+    Several pointers often cite one file for different quoted text. The page
+    shows the file, not the text, so a repeat would only print the same path
+    twice.
+    """
+    seen: list[str] = []
+    for pointer in pointers:
+        text = pointer_text(pointer, repos)
+        if text not in seen:
+            seen.append(text)
+    return ", ".join(seen)
+
+
 def mitigation_cell(threat: dict, repos: dict) -> str:
     parts = []
     for mitigation in threat.get("mitigations") or []:
-        evidence = ", ".join(pointer_text(pointer, repos) for pointer in mitigation["evidence"])
+        evidence = pointer_list(mitigation["evidence"], repos)
         parts.append(f"{cell(mitigation['control'])} Evidence: {evidence}")
     if threat["status"] == "gap":
         parts.append(f"**Gap.** {cell(threat['gap'])} See {threat['finding']}.")
@@ -327,11 +342,11 @@ def render_findings(models: list[dict], repos: dict) -> str:
             f"- Severity: {finding['severity'].capitalize()}",
             f"- Repository: {', '.join(f'`{r}`' for r in finding['repos'])}",
             f"- Threat rows: {', '.join(finding['threats'])} in [models/{model['id']}](models/{model['id']}/README.md)",
-            f"- Where it can be seen: {', '.join(pointer_text(pointer, repos) for pointer in finding['evidence'])}",
+            f"- Where it can be seen: {pointer_list(finding['evidence'], repos)}",
             f"- Already known when found: {cell(finding['known'])}",
             f"- Status at the pinned commit: **{RESOLUTION_LABELS[finding['resolution']['status']]}.** {cell(finding['resolution']['note'])}",
             *(
-                [f"- What shows it: {', '.join(pointer_text(pointer, repos) for pointer in finding['resolution']['evidence'])}"]
+                [f"- What shows it: {pointer_list(finding['resolution']['evidence'], repos)}"]
                 if finding["resolution"].get("evidence")
                 else []
             ),

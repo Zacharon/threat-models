@@ -107,7 +107,7 @@ Each model is one generated page under `models/`. Top to bottom:
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `fb91d61f5d91`.
+16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `5dc445dfe959`.
 
 ```mermaid
 flowchart LR
@@ -158,7 +158,7 @@ flowchart LR
 
 A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `6c8084b9e83f`.
+19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `3d15ec495d42`.
 
 ```mermaid
 flowchart LR
@@ -196,15 +196,15 @@ flowchart LR
   end
   X1 -->|"F1 plaintext typed"| P1
   P3 -->|"F2 pages and scripts"| P1
-  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime"| P4
+  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime, verifier hash"| P4
   P4 -->|"F4 requests under the<br/>limit"| P5
   P5 -->|"F5 create-only write"| D2
   P1 -->|"F6 link with id and key in<br/>the fragment"| D1
   D1 -->|"F7 link opened"| P2
   P3 -->|"F8 pages and scripts"| P2
-  P2 -->|"F9 POST id after a click"| P4
+  P2 -->|"F9 POST id and verifier<br/>after a click"| P4
   P4 -->|"F10 requests under the<br/>limit"| P6
-  P6 -->|"F11 read, claim, delete"| D2
+  P6 -->|"F11 verify, claim,<br/>recheck, delete"| D2
   P6 -->|"F12 ciphertext and IV"| P2
   P2 -->|"F13 plaintext shown"| X2
   P7 -->|"F14 delete expired and set<br/>the intake flag"| D2

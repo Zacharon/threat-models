@@ -4,7 +4,7 @@
 
 A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-Modelled repository: `secure-app` at commit `6c8084b9e83f1a23c2ca8866a21d8309664451c4`. Every evidence path below is `secure-app/<path>` at that commit and is checked by `python demo.py`.
+Modelled repository: `secure-app` at commit `3d15ec495d4280bff8954f1637103e4ef446af73`. Every evidence path below is `secure-app/<path>` at that commit and is checked by `python demo.py`.
 
 **The app is not deployed. This model describes the code and its documented Netlify hosting. Nothing here was observed on a live site.**
 
@@ -67,15 +67,15 @@ flowchart LR
   end
   X1 -->|"F1 plaintext typed"| P1
   P3 -->|"F2 pages and scripts"| P1
-  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime"| P4
+  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime, verifier hash"| P4
   P4 -->|"F4 requests under the<br/>limit"| P5
   P5 -->|"F5 create-only write"| D2
   P1 -->|"F6 link with id and key in<br/>the fragment"| D1
   D1 -->|"F7 link opened"| P2
   P3 -->|"F8 pages and scripts"| P2
-  P2 -->|"F9 POST id after a click"| P4
+  P2 -->|"F9 POST id and verifier<br/>after a click"| P4
   P4 -->|"F10 requests under the<br/>limit"| P6
-  P6 -->|"F11 read, claim, delete"| D2
+  P6 -->|"F11 verify, claim,<br/>recheck, delete"| D2
   P6 -->|"F12 ciphertext and IV"| P2
   P2 -->|"F13 plaintext shown"| X2
   P7 -->|"F14 delete expired and set<br/>the intake flag"| D2
@@ -102,15 +102,15 @@ flowchart LR
 |---|---|---|---|
 | F1 | X1 to P1 | plaintext typed | no |
 | F2 | P3 to P1 | pages and scripts | Z5 to Z1 |
-| F3 | P1 to P4 | POST ciphertext, IV, lifetime | Z1 to Z5 |
+| F3 | P1 to P4 | POST ciphertext, IV, lifetime, verifier hash | Z1 to Z5 |
 | F4 | P4 to P5 | requests under the limit | Z5 to Z6 |
 | F5 | P5 to D2 | create-only write | Z6 to Z7 |
 | F6 | P1 to D1 | link with id and key in the fragment | Z1 to Z2 |
 | F7 | D1 to P2 | link opened | Z2 to Z3 |
 | F8 | P3 to P2 | pages and scripts | Z5 to Z3 |
-| F9 | P2 to P4 | POST id after a click | Z3 to Z5 |
+| F9 | P2 to P4 | POST id and verifier after a click | Z3 to Z5 |
 | F10 | P4 to P6 | requests under the limit | Z5 to Z6 |
-| F11 | P6 to D2 | read, claim, delete | Z6 to Z7 |
+| F11 | P6 to D2 | verify, claim, recheck, delete | Z6 to Z7 |
 | F12 | P6 to P2 | ciphertext and IV | Z6 to Z3 |
 | F13 | P2 to X2 | plaintext shown | no |
 | F14 | P7 to D2 | delete expired and set the intake flag | Z6 to Z7 |
@@ -156,7 +156,7 @@ Flows with no threat row are left out of the grid.
 | SA-03 | P6 | Elevation of privilege | Every deploy, including drafts and superseded ones, runs its own function code against the one production store | [T1648](https://attack.mitre.org/techniques/T1648/), [T1485](https://attack.mitre.org/techniques/T1485/) | Each function picks its store from the deploy context Netlify passes it. Only "production" gets the production store; anything else, including a missing context, gets a separate one. Evidence: `secure-app/src/server/store.js`, `secure-app/test/policy.test.js` (test), `secure-app/reports/security-checks.md` (check SC-17)<br><br>The procedure after a fix is to delete every earlier deploy that carries the flaw, and live-check asks an old permalink whether its API still answers. Evidence: `secure-app/docs/operations.md`, `secure-app/scripts/live-check.mjs`<br><br>**What remains:** An earlier production deploy still reports "production" from its permalink and reaches the live store until the owner deletes it. That is a procedure, not a control, and the probe that reports it has not run against a deploy. Each permalink is also a separate domain for the per-IP rate limit. The deploy context comes from Netlify and has not been observed, and the fallback when it is missing is SA-19. See F-SA-1. | Partly mitigated | Low (2) |
 | SA-04 | D1 | Information disclosure | Someone who gets the link before the recipient reads the secret | [T1213.005](https://attack.mitre.org/techniques/T1213/005/), [T1115](https://attack.mitre.org/techniques/T1115/), [T1217](https://attack.mitre.org/techniques/T1217/) | A link works once, so a recipient who finds it dead learns that someone else read it. Evidence: `secure-app/src/server/store.js`, `secure-app/reports/security-checks.md` (check SC-01)<br><br>The key is removed from the address bar and the history entry once the link is used, and no Referer header is sent. Evidence: `secure-app/public/js/reveal-page.js`, `secure-app/public/_headers`<br><br>Unread secrets expire, after seven days at most. Evidence: `secure-app/public/js/limits.js`<br><br>**What remains:** Until it is used, the link is as safe as the channel it was sent through. The first person to press Reveal gets the secret. Detection depends on the recipient reporting a dead link. | Partly mitigated | High (6) |
 | SA-05 | P6 | Information disclosure | The same secret is returned twice, by replay or by two requests at the same moment | none fits | A claim marker is written with a create-only write, read back and compared with a nonce before the ciphertext is returned, then the ciphertext is deleted. Evidence: `secure-app/src/server/store.js`, `secure-app/reports/security-checks.md` (check SC-02)<br><br>After winning the claim the reader reads the ciphertext again, and expiry is decided after the last store call, so a reader that stalled past another read or past the expiry gets nothing. Evidence: `secure-app/src/server/store.js`, `secure-app/reports/security-checks.md` (check SC-21)<br><br>A probe measures how many simultaneous readers win against the local Blobs server. Evidence: `secure-app/scripts/race-probe.mjs`<br><br>**What remains:** Whether the hosted store's create-only write is atomic has not been tested. The app's own threat model says the same and ships a live check for it. Until that runs, the claim is conditional. | Partly mitigated | Medium (3) |
-| SA-06 | D2 | Information disclosure | The operator, the platform or someone who breaches the store reads stored secrets | [T1530](https://attack.mitre.org/techniques/T1530/) | The browser encrypts before sending, and only the ciphertext, IV and lifetime are in the request. Evidence: `secure-app/public/js/api.js`, `secure-app/reports/security-checks.md` (check SC-09)<br><br>The key is placed only in the link fragment, which browsers do not send. Evidence: `secure-app/public/js/create-page.js` | Mitigated | Medium (3) |
+| SA-06 | D2 | Information disclosure | The operator, the platform or someone who breaches the store reads stored secrets | [T1530](https://attack.mitre.org/techniques/T1530/) | The browser encrypts before sending. The request carries the ciphertext, IV, lifetime and the hash of a verifier derived from the key, never the key or the plaintext. Evidence: `secure-app/public/js/api.js`, `secure-app/reports/security-checks.md` (check SC-09)<br><br>The key is placed only in the link fragment, which browsers do not send. Evidence: `secure-app/public/js/create-page.js` | Mitigated | Medium (3) |
 | SA-07 | P2 | Tampering | A secret that contains markup runs as script in the recipient's browser | none fits | The decrypted text is written with textContent and is never parsed as HTML. Evidence: `secure-app/public/js/reveal-page.js`, `secure-app/reports/security-checks.md` (check SC-10)<br><br>The Content-Security-Policy allows no inline script. Evidence: `secure-app/public/_headers`<br><br>Lint fails the build on the DOM APIs that parse HTML. Evidence: `secure-app/eslint.config.js` | Mitigated | Medium (3) |
 | SA-08 | F8 | Tampering | A network attacker reads or alters pages and requests in transit | [T1557](https://attack.mitre.org/techniques/T1557/) | Every static and API response carries a two-year HSTS header. Evidence: `secure-app/public/_headers`, `secure-app/src/server/http.js`<br><br>Requests carry ciphertext only, and AES-GCM rejects a changed ciphertext or IV. Evidence: `secure-app/public/js/crypto.js`, `secure-app/reports/security-checks.md` (check SC-08)<br><br>**What remains:** On the netlify.app address there is no plain-HTTP first visit in a browser that uses a preload list: the whole .app top-level domain is in Chromium's HSTS preload list with include_subdomains (checked 2026-11-16). A custom domain would not be. The site's own header has no preload directive, so a first visit to a custom domain typed as http:// would rely on the platform's redirect until the domain is submitted for preloading. | Partly mitigated | Medium (3) |
 | SA-09 | P5 | Denial of service | Storage is filled until the cap closes intake for everyone | [T1499.003](https://attack.mitre.org/techniques/T1499/003/) | Every stored record has one fixed size, so a request cannot store more than its share. Evidence: `secure-app/src/server/validate.js`<br><br>Creates are limited per client address. Evidence: `secure-app/netlify/functions/create.mjs`<br><br>An hourly sweep deletes what expired and closes intake at a threshold. The owner can close it by hand, with a switch the sweep never touches. Evidence: `secure-app/src/server/store.js`, `secure-app/docs/operations.md`, `secure-app/reports/security-checks.md` (check SC-16)<br><br>An owner purge deletes stored secrets whose expiry falls in a chosen range, never claim markers, and only prints a plan unless confirmed. Evidence: `secure-app/scripts/purge.mjs`, `secure-app/test/handlers.test.js` (test)<br><br>**What remains:** The threshold turns a storage attack into an intake outage. Junk created with the seven-day lifetime keeps intake closed until it expires or the owner purges it, and a purge also deletes real users' unread secrets in the chosen range. The purge's Netlify CLI calls have not been run. The threshold is checked hourly, so the store can overshoot it between sweeps. See F-SA-4. | Partly mitigated | High (6) |
