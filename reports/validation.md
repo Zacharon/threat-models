@@ -24,8 +24,8 @@ Verdict: **PASS**
 | Repository | Pinned commit | On disk | Commit found |
 |---|---|---|---|
 | `cloud-baseline` | `ffd7934061148c923f41109df6787ca127955975` | yes | yes |
-| `secure-app` | `f48cb3e10555612a780e6df21e93e1d683c991bd` | yes | yes |
-| `secure-pipeline` | `45892874058ca6a1bf3e8d9f8eeece1e1b412ac0` | yes | yes |
+| `secure-app` | `cce006421fdc7e14a0fca7371bbc4b14f0653dce` | yes | yes |
+| `secure-pipeline` | `4b78b24acbb73d41a2e4a8bdb4363bec4aa91a7a` | yes | yes |
 
 Every pointer is read with `git show <pinned commit>:<path>`, so a modelled repository that has gained commits since gives the same result. Whether each one is checked out at its pinned commit is printed by the run and not recorded here, so that this file does not change when another repository does.
 
@@ -39,7 +39,7 @@ Each fixture under `tests/fixtures/bad/` breaks one rule. The control passes onl
 | `bad/01-fake-technique.yaml` | attack | PASS | minimal: technique T9999: not in the ATT&CK 20.1 snapshot |
 | `bad/02-retired-technique.yaml` | attack | PASS | minimal: technique T1562.008: revoked or deprecated in ATT&CK 20.1 |
 | `bad/03-wrong-technique-name.yaml` | attack | PASS | minimal: technique T1190: name is 'Drive-by Compromise', the snapshot says 'Exploit Public-Facing Application' |
-| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit f48cb3e10555 |
+| `bad/04-dangling-evidence.yaml` | evidence | PASS | minimal: threat M-01: secure-app/src/no-such-file.js does not exist at commit cce006421fdc |
 | `bad/05-evidence-text-missing.yaml` | evidence | PASS | minimal: threat M-01: secure-app/README.md exists but does not contain: this sentence is not in the file 7f3a91 |
 | `bad/06-no-status.yaml` | status | PASS | minimal: threat M-01: no status. Use one of mitigated, partial, gap, accepted |
 | `bad/07-mitigation-without-evidence.yaml` | status | PASS | minimal: threat M-01: mitigation #1 has no evidence pointer. Link it to a file or mark the threat as a gap |

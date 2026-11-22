@@ -4,7 +4,7 @@
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-Modelled repository: `secure-pipeline` at commit `45892874058ca6a1bf3e8d9f8eeece1e1b412ac0`. Every evidence path below is `secure-pipeline/<path>` at that commit and is checked by `python demo.py`.
+Modelled repository: `secure-pipeline` at commit `4b78b24acbb73d41a2e4a8bdb4363bec4aa91a7a`. Every evidence path below is `secure-pipeline/<path>` at that commit and is checked by `python demo.py`.
 
 **The workflow has never run on GitHub and the ruleset is committed but not applied. This model describes the files as written and GitHub's documented behaviour.**
 
