@@ -334,7 +334,7 @@ threats:
       domain typed as http:// would rely on the platform's redirect until the domain is submitted for preloading.
 
   - id: SA-09
-    title: Storage is filled until the cap closes intake for everyone
+    title: Storage is filled until the threshold brake closes intake for everyone
     element: P5
     stride: D
     attack: [T1499.003]
