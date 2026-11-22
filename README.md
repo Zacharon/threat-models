@@ -107,7 +107,7 @@ Each model is one generated page under `models/`. Top to bottom:
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `937795a9bc53`.
+16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `ffd793406114`.
 
 ```mermaid
 flowchart LR
@@ -160,7 +160,7 @@ flowchart LR
 
 A sender's browser encrypts a secret's content with AES-256-GCM and sends a Netlify Function the ciphertext, with its IV, lifetime, format version and the hash of a verifier derived from the key, never the key or the plaintext. The key goes in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `0d6c21580acd`.
+19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `f48cb3e10555`.
 
 ```mermaid
 flowchart LR
@@ -225,7 +225,7 @@ flowchart LR
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `ed9dec071845`.
+14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `45892874058c`.
 
 ```mermaid
 flowchart LR

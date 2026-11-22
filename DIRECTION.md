@@ -304,6 +304,10 @@ then a code review) found these here.
     id and the verifier. F22 now draws the reveal path to the second store,
     and SA-08 names both request shapes.
 
+32. **SA-09's title said "cap"**, the word secure-app itself retired for an
+    hourly threshold. It now says the threshold brake closes intake, which a
+    below-threshold sweep lifts.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 
