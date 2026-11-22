@@ -41,7 +41,7 @@ elements:
   - {id: X1, name: Anonymous client, type: external, boundary: Z1}
   - {id: X2, name: Named reader principal, type: external, boundary: Z2}
   - {id: X3, name: Any other identity in the account, type: external, boundary: Z2}
-  - {id: P1, name: STS and the reader role, type: process, boundary: Z3}
+  - {id: P1, name: "STS: the reader role, and the deploy role through GitHub OIDC", type: process, boundary: Z3}
   - {id: D1, name: Data bucket, type: store, boundary: Z4}
   - {id: P2, name: S3 log delivery, type: process, boundary: Z4}
   - {id: D2, name: Access-log bucket, type: store, boundary: Z4}
@@ -67,6 +67,8 @@ flows:
   - {id: F12, from: P4, to: D1, label: "apply: bucket configuration"}
   - {id: F13, from: P4, to: P1, label: "apply: role, policy, trust"}
   - {id: F14, from: P4, to: D4, label: state}
+  - {id: F15, from: P4, to: P1, label: "AssumeRoleWithWebIdentity with the job's OIDC token"}
+  - {id: F16, from: P4, to: D2, label: "apply: log bucket configuration"}
 
 attack:
   T1530:
@@ -151,7 +153,7 @@ threats:
     rationale: Both bucket policies refuse such requests outright, and a custom rule checks the statement that does it.
     status: mitigated
     mitigations:
-      - control: Both bucket policies deny every S3 action when the request is not over TLS or uses TLS older than 1.2.
+      - control: Both bucket policies deny every S3 action when the request is not over TLS or uses TLS older than 1.2. The log bucket's two denies exempt AWS service principals, so S3 log delivery is not blocked; the data bucket's have no exemption.
         evidence:
           - {repo: cloud-baseline, path: modules/secure-bucket/main.tf, contains: DenyOutdatedTls}
           - {repo: cloud-baseline, path: modules/secure-bucket/tests/security_properties.tftest.hcl, contains: non_tls_requests_are_denied, label: terraform test}

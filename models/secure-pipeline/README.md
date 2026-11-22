@@ -4,7 +4,7 @@
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-Modelled repository: `secure-pipeline` at commit `dfdd97b784303839d891ce23ab2e579155798a26`. Every evidence path below is `secure-pipeline/<path>` at that commit and is checked by `python demo.py`.
+Modelled repository: `secure-pipeline` at commit `c5a277bfe47fd1772f1d44f23a87fa96ebad8f76`. Every evidence path below is `secure-pipeline/<path>` at that commit and is checked by `python demo.py`.
 
 **The workflow has never run on GitHub and the ruleset is committed but not applied. This model describes the files as written and GitHub's documented behaviour.**
 
@@ -42,7 +42,7 @@ flowchart LR
   end
   subgraph Z3["Z3 GitHub-hosted runner"]
     P1(["P1 Job setup: checkout,<br/>pip, scanner install"])
-    P2(["P2 The gate: python -m<br/>gate"])
+    P2(["P2 The gate: python -m<br/>gate, run by<br/>scripts/run_gate.py"])
   end
   subgraph Z4["Z4 GitHub repository and settings"]
     P3(["P3 Actions: triggers,<br/>token, check runs"])
@@ -101,7 +101,7 @@ STRIDE per element asks a fixed set of questions of each element type: spoofing 
 | D1 | Pull request head: code, workflow, gate, policy, exceptions | store |  | · | · | · | · |  |
 | X2 | Upstream publishers | external | · |  | · |  |  |  |
 | P1 | Job setup: checkout, pip, scanner install | process | · | · | · | · | · | SP-07 |
-| P2 | The gate: python -m gate | process | · | SP-01 | · | · | · | · |
+| P2 | The gate: python -m gate, run by scripts/run_gate.py | process | · | SP-01 | · | · | · | · |
 | P3 | Actions: triggers, token, check runs | process | · | · | · | · | · | SP-08 |
 | D2 | Check runs and code scanning results | store |  | · | · | · | · |  |
 | D3 | Settings: ruleset, Actions permissions | store |  | SP-03 | · | · | · |  |

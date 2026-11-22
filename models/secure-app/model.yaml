@@ -2,8 +2,9 @@ id: secure-app
 title: Burn Note, a one-time secret sharing web app
 repo: secure-app
 summary: >-
-  A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a
-  Netlify Function, and puts the key in the link fragment. The recipient's browser
+  A sender's browser encrypts a secret's content with AES-256-GCM and sends a Netlify
+  Function the ciphertext, with its IV, lifetime, format version and the hash of a verifier
+  derived from the key, never the key or the plaintext. The key goes in the link fragment. The recipient's browser
   fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 deployment_note: >-
   The app is not deployed. This model describes the code and its documented Netlify
@@ -52,6 +53,7 @@ elements:
   - {id: P7, name: "Function sweep, hourly", type: process, boundary: Z6}
   - {id: D2, name: Blobs store secrets, type: store, boundary: Z7}
   - {id: D3, name: Function log, type: store, boundary: Z7}
+  - {id: D5, name: Blobs store secrets-nonproduction, type: store, boundary: Z7}
   - {id: X4, name: Owner, type: external, boundary: Z8}
   - {id: P8, name: Deploy with the Netlify CLI, type: process, boundary: Z8}
   - {id: D4, name: Working tree and node_modules, type: store, boundary: Z8}
@@ -59,7 +61,7 @@ elements:
 flows:
   - {id: F1, from: X1, to: P1, label: plaintext typed}
   - {id: F2, from: P3, to: P1, label: pages and scripts}
-  - {id: F3, from: P1, to: P4, label: "POST ciphertext, IV, lifetime, verifier hash"}
+  - {id: F3, from: P1, to: P4, label: "POST version, ciphertext, IV, lifetime, verifier hash"}
   - {id: F4, from: P4, to: P5, label: requests under the limit}
   - {id: F5, from: P5, to: D2, label: create-only write}
   - {id: F6, from: P1, to: D1, label: link with id and key in the fragment}
@@ -68,7 +70,7 @@ flows:
   - {id: F9, from: P2, to: P4, label: "POST id and verifier after a click"}
   - {id: F10, from: P4, to: P6, label: requests under the limit}
   - {id: F11, from: P6, to: D2, label: "verify, claim, recheck, delete"}
-  - {id: F12, from: P6, to: P2, label: ciphertext and IV}
+  - {id: F12, from: P6, to: P2, label: "version, ciphertext and IV"}
   - {id: F13, from: P2, to: X2, label: plaintext shown}
   - {id: F14, from: P7, to: D2, label: delete expired and set the intake flag}
   - {id: F15, from: P6, to: D3, label: event and one-way id tag}
@@ -77,6 +79,7 @@ flows:
   - {id: F18, from: D4, to: P8, label: source and bundled dependencies}
   - {id: F19, from: P8, to: P3, label: static files and function bundles}
   - {id: F20, from: X4, to: D2, label: kill switch through the CLI}
+  - {id: F21, from: P5, to: D5, label: "create-only write, draft and branch deploys of this code"}
 
 attack:
   T1078.004:
@@ -194,7 +197,7 @@ threats:
       intake, not disclosure.
     status: partial
     mitigations:
-      - control: Each function picks its store from the deploy context Netlify passes it. Only "production" gets the production store; anything else, including a missing context, gets a separate one.
+      - control: Each function picks its store from the deploy context Netlify passes it. Only "production" gets the production store; anything else, including a missing context, gets a separate one. That holds only while a deploy runs this code; changed code in a Deploy Preview can open any store on the site, so previews stay off.
         evidence:
           - {repo: secure-app, path: src/server/store.js, contains: export function storeNameForContext}
           - {repo: secure-app, path: test/policy.test.js, contains: only the production deploy context uses the production store, label: test}
@@ -207,7 +210,7 @@ threats:
       An earlier production deploy still reports "production" from its permalink and reaches the live store until the
       owner deletes it. That is a procedure, not a control, and the probe that reports it has not run against a
       deploy. Each permalink is also a separate domain for the per-IP rate limit. The deploy context comes from
-      Netlify and has not been observed, and the fallback when it is missing is SA-19.
+      Netlify and has not been observed, and the fallback when it is missing is SA-19. The store choice is made by this repository's code, so a Deploy Preview running changed code could open the production store whatever the context; keeping previews off is a setting, not a control in the code.
     finding: F-SA-1
 
   - id: SA-04
@@ -222,7 +225,7 @@ threats:
       Reading it gives the whole secret. The design accepts this and makes it noticeable instead.
     status: partial
     mitigations:
-      - control: A link works once, so a recipient who finds it dead learns that someone else read it.
+      - control: A link works once, so a recipient who finds it dead has a sign that someone else may have read it. The same answer also covers an expired or mistyped link, so it is a hint, not a detection.
         evidence:
           - {repo: secure-app, path: src/server/store.js, contains: "onlyIfNew: true"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-01, label: check SC-01}
@@ -271,11 +274,11 @@ threats:
     likelihood: 1
     impact: 3
     rationale: >-
-      Reading the store yields ciphertext only. Turning it into plaintext needs the key, which never reaches the
+      Reading the store yields ciphertexts with their IVs and verifier hashes, never a key or a plaintext. Turning it into plaintext needs the key, which never reaches the
       server, so this row is only as strong as SA-01.
     status: mitigated
     mitigations:
-      - control: The browser encrypts before sending. The request carries the ciphertext, IV, lifetime and the hash of a verifier derived from the key, never the key or the plaintext.
+      - control: The browser encrypts before sending. The request carries the ciphertext, IV, lifetime, format version and the hash of a verifier derived from the key, never the key or the plaintext.
         evidence:
           - {repo: secure-app, path: public/js/api.js, contains: "{ v, ciphertext, iv, ttl, verifierHash }"}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-09, label: check SC-09}
@@ -319,7 +322,7 @@ threats:
         evidence:
           - {repo: secure-app, path: public/_headers, contains: "Strict-Transport-Security: max-age=63072000"}
           - {repo: secure-app, path: src/server/http.js, contains: Strict-Transport-Security}
-      - control: Requests carry ciphertext only, and AES-GCM rejects a changed ciphertext or IV.
+      - control: Requests carry no key and no plaintext, only the ciphertext and its metadata, and AES-GCM rejects a changed ciphertext or IV.
         evidence:
           - {repo: secure-app, path: public/js/crypto.js, contains: authentication failed}
           - {repo: secure-app, path: reports/security-checks.md, contains: SC-08, label: check SC-08}
@@ -348,7 +351,7 @@ threats:
       - control: Creates are limited per client address.
         evidence:
           - {repo: secure-app, path: netlify/functions/create.mjs, contains: "windowLimit: 10"}
-      - control: An hourly sweep deletes what expired and closes intake at a threshold. The owner can close it by hand, with a switch the sweep never touches.
+      - control: An hourly sweep deletes what expired and closes intake at a threshold, counting unread secrets plus the expired keys it could not delete in that run. The owner can close it by hand, with a switch the sweep never touches.
         evidence:
           - {repo: secure-app, path: src/server/store.js, contains: "intakeThreshold: 5000"}
           - {repo: secure-app, path: docs/operations.md, contains: "netlify blobs:set secrets meta/closed yes"}
@@ -588,9 +591,9 @@ kill_chains:
         outcome: not-applicable
       - stage: actions-on-objectives
         action: Read the plaintext and use the credential.
-        outcome: detected
+        outcome: proceeds
         threat: SA-04
-        control: The link is now dead. The recipient is told someone else may have opened it, if the recipient ever tries.
+        note: The link is now dead, and a recipient who tries it is told someone else may have opened it. The same answer covers an expired or mistyped link, so nothing reliably notices the read.
 
   - id: KC-SA-2
     title: Taking over the hosting account to serve altered JavaScript
@@ -730,7 +733,7 @@ findings:
     resolution:
       status: partly-resolved
       note: >-
-        Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say
+        Drafts and branch deploys of this code now get a separate store chosen from the deploy context (a Deploy Preview of changed code could still open any store, so previews stay off), the documents say
         to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and
         live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy
         reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has
