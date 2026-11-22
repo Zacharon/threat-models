@@ -201,6 +201,13 @@ def test_a_file_cited_twice_is_listed_once():
     )
     threat = {"status": "mitigated", "mitigations": [{"control": "A control.", "evidence": pointers}]}
     assert render.mitigation_cell(threat, repos).count("`secure-app/README.md`") == 1
+    # Two labels on one file stay on its one citation (review of 2026-11-21).
+    labelled = [
+        {"repo": "secure-app", "path": "test/a.test.js", "contains": "x", "label": "test"},
+        {"repo": "secure-app", "path": "test/a.test.js", "contains": "y", "label": "regression test"},
+        {"repo": "secure-app", "path": "test/a.test.js", "contains": "z"},
+    ]
+    assert render.pointer_list(labelled, repos) == "`secure-app/test/a.test.js` (test, regression test)"
 
 
 def test_generated_finding_lists_repeat_no_file():

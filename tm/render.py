@@ -50,18 +50,24 @@ def pointer_text(pointer: dict, repos: dict) -> str:
 
 
 def pointer_list(pointers: list, repos: dict) -> str:
-    """Comma-separated pointers, each file named once.
+    """Comma-separated pointers, each file named once, in first-seen order.
 
     Several pointers often cite one file for different quoted text. The page
     shows the file, not the text, so a repeat would only print the same path
-    twice.
+    twice. Labels from every pointer to that file are kept, each once.
     """
-    seen: list[str] = []
+    files: dict[tuple[str, str], list[str]] = {}
     for pointer in pointers:
-        text = pointer_text(pointer, repos)
-        if text not in seen:
-            seen.append(text)
-    return ", ".join(seen)
+        labels = files.setdefault((pointer["repo"], pointer["path"]), [])
+        if pointer.get("label") and pointer["label"] not in labels:
+            labels.append(pointer["label"])
+    texts = []
+    for (repo, path), labels in files.items():
+        text = pointer_text({"repo": repo, "path": path}, repos)
+        if labels:
+            text += f" ({', '.join(cell(label) for label in labels)})"
+        texts.append(text)
+    return ", ".join(texts)
 
 
 def mitigation_cell(threat: dict, repos: dict) -> str:
@@ -306,8 +312,8 @@ def render_findings(models: list[dict], repos: dict) -> str:
     out = [GENERATED.format(source="the `findings` lists in models/*/model.yaml"), "", "# Findings", ""]
     out += [
         "Gaps that the modelling exposed in the modelled repositories, most serious first. None of these "
-        "repositories was edited from here. Each finding was sent to the repository as a proposal, and its "
-        "builders acted on most of them. \"Status at the pinned commit\" says what the commit in "
+        "repositories was edited from here. Each finding was sent to its repository as a proposal, except the "
+        "ones whose status says they have not been sent yet, and the builders acted on most of them. \"Status at the pinned commit\" says what the commit in "
         "[sources.yaml](sources.yaml) shows, with the file that shows it, so a finding is only called resolved "
         "where the code or document can be read. \"Already known\" says whether the repository's documents "
         "admitted the gap when it was found, because restating a limit the author already wrote down is not a "

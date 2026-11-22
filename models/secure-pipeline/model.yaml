@@ -40,7 +40,7 @@ elements:
   - {id: D1, name: "Pull request head: code, workflow, gate, policy, exceptions", type: store, boundary: Z1}
   - {id: X2, name: Upstream publishers, type: external, boundary: Z2}
   - {id: P1, name: "Job setup: checkout, pip, scanner install", type: process, boundary: Z3}
-  - {id: P2, name: "The gate: python -m gate", type: process, boundary: Z3}
+  - {id: P2, name: "The gate: python -m gate, run by scripts/run_gate.py", type: process, boundary: Z3}
   - {id: P3, name: "Actions: triggers, token, check runs", type: process, boundary: Z4}
   - {id: D2, name: Check runs and code scanning results, type: store, boundary: Z4}
   - {id: D3, name: "Settings: ruleset, Actions permissions", type: store, boundary: Z4}
@@ -529,7 +529,7 @@ findings:
     evidence:
       - {repo: secure-pipeline, path: .github/rulesets/main.json, contains: '"required_approving_review_count": 0'}
       - {repo: secure-pipeline, path: .github/rulesets/main.json, contains: '"require_code_owner_review": false'}
-      - {repo: secure-pipeline, path: .github/workflows/security-gate.yml, contains: python -m gate run}
+      - {repo: secure-pipeline, path: .github/workflows/security-gate.yml, contains: python -P scripts/run_gate.py run}
     known: >-
       Partly. The README explains why zero approvals is the setting for a solo maintainer and lists a CODEOWNERS rule
       as a next step. It does not say that the gate's own code, tests and workflow are among the things a pull
@@ -551,13 +551,17 @@ findings:
     resolution:
       status: partly-resolved
       note: >-
-        CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy
+        CODEOWNERS owns every path on the gate's own path list, a separate ruleset requires code-owner review on them, the policy
         stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a
         pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change
         (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since
         secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate
-        proof against "a quiet edit".
+        proof against "a quiet edit". Up to dfdd97b that list did not cover what the gate could read from the repository root, which CODEOWNERS does not own: a root-level yaml.py ran inside the gate (found by a review on
+        2026-11-20, not by this model). Since c5a277b every CI step keeps the root off the front of Python's import
+        path and pytest reads only tests/pytest.ini.
       evidence:
+        - {repo: secure-pipeline, path: scripts/run_gate.py, contains: sys.path.append(str(REPO_ROOT))}
+        - {repo: secure-pipeline, path: tests/test_root_isolation.py, contains: test_the_ci_gate_command_does_not_import_a_root_level_module, label: test}
         - {repo: secure-pipeline, path: .github/CODEOWNERS, contains: "/tests/              @Zacharon"}
         - {repo: secure-pipeline, path: .github/rulesets/gate-code-owners.json, contains: '"require_code_owner_review": true'}
         - {repo: secure-pipeline, path: tests/test_workflow_and_ruleset.py, contains: test_turning_off_code_owner_review_is_a_finding, label: test}

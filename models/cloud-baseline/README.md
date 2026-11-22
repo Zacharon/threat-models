@@ -4,7 +4,7 @@
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-Modelled repository: `cloud-baseline` at commit `5dc445dfe959894f38257abc94ca911975d09be8`. Every evidence path below is `cloud-baseline/<path>` at that commit and is checked by `python demo.py`.
+Modelled repository: `cloud-baseline` at commit `9ec2c931f00ca328c376a7f79268e3484ee41357`. Every evidence path below is `cloud-baseline/<path>` at that commit and is checked by `python demo.py`.
 
 **Nothing has been applied to AWS and no account exists for this work. The AWS half of this model describes what the Terraform would create. The deploy path is a document in the repository, not a workflow.**
 
@@ -41,7 +41,7 @@ flowchart LR
     X3["X3 Any other identity in<br/>the account"]
   end
   subgraph Z3["Z3 AWS IAM and STS"]
-    P1(["P1 STS and the reader<br/>role"])
+    P1(["P1 STS: the reader role,<br/>and the deploy role<br/>through GitHub OIDC"])
   end
   subgraph Z4["Z4 AWS S3: the two buckets"]
     D1[("D1 Data bucket")]
@@ -74,6 +74,8 @@ flowchart LR
   P4 -->|"F12 apply: bucket<br/>configuration"| D1
   P4 -->|"F13 apply: role, policy,<br/>trust"| P1
   P4 -->|"F14 state"| D4
+  P4 -->|"F15<br/>AssumeRoleWithWebIdentity<br/>with the job's OIDC token"| P1
+  P4 -->|"F16 apply: log bucket<br/>configuration"| D2
 ```
 
 | Zone | Name | Who controls it |
@@ -102,6 +104,8 @@ flowchart LR
 | F12 | P4 to D1 | apply: bucket configuration | Z6 to Z4 |
 | F13 | P4 to P1 | apply: role, policy, trust | Z6 to Z3 |
 | F14 | P4 to D4 | state | no |
+| F15 | P4 to P1 | AssumeRoleWithWebIdentity with the job's OIDC token | Z6 to Z3 |
+| F16 | P4 to D2 | apply: log bucket configuration | Z6 to Z4 |
 
 ## STRIDE per element
 
@@ -112,7 +116,7 @@ STRIDE per element asks a fixed set of questions of each element type: spoofing 
 | X1 | Anonymous client | external | · |  | · |  |  |  |
 | X2 | Named reader principal | external | · |  | · |  |  |  |
 | X3 | Any other identity in the account | external | · |  | · |  |  |  |
-| P1 | STS and the reader role | process | · | · | · | · | · | CB-03, CB-12 |
+| P1 | STS: the reader role, and the deploy role through GitHub OIDC | process | · | · | · | · | · | CB-03, CB-12 |
 | D1 | Data bucket | store |  | CB-05 | · | CB-01, CB-04, CB-15 | CB-06, CB-16 |  |
 | P2 | S3 log delivery | process | · | · | · | · | · | · |
 | D2 | Access-log bucket | store |  | CB-08 | CB-07 | · | · |  |
@@ -132,7 +136,7 @@ Flows with no threat row are left out of the grid.
 | Id | Element | STRIDE | Threat | ATT&CK | Mitigation and evidence | Status | Risk |
 |---|---|---|---|---|---|---|---|
 | CB-01 | D1 | Information disclosure | The bucket or an object is made public by an ACL or a policy | [T1530](https://attack.mitre.org/techniques/T1530/) | All four public access block settings are on, for both buckets, and are not variables. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>ACLs are disabled, so access is decided by policies only. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`<br><br>A custom Checkov rule requires the public access block, and the gate must fail on an example that lacks it. Evidence: `cloud-baseline/policy/checkov/CB_1_public_access_block.yaml`, `cloud-baseline/tests/test_negative_control.py` (test)<br><br>**What remains:** An identity in the account that may call PutPublicAccessBlock can switch it off after the apply. See CB-05. | Mitigated | Medium (3) |
-| CB-02 | F3 | Information disclosure | A request over plain HTTP or an old TLS version is read or altered on the network | [T1040](https://attack.mitre.org/techniques/T1040/) | Both bucket policies deny every S3 action when the request is not over TLS or uses TLS older than 1.2. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>A custom Checkov rule reads every bucket policy for the TLS deny, because the built-in check does not look at private buckets. Evidence: `cloud-baseline/policy/checkov/cb_4_tls_only_bucket_policy.py`, `cloud-baseline/tests/test_custom_tls_rule.py` (test) | Mitigated | Low (2) |
+| CB-02 | F3 | Information disclosure | A request over plain HTTP or an old TLS version is read or altered on the network | [T1040](https://attack.mitre.org/techniques/T1040/) | Both bucket policies deny every S3 action when the request is not over TLS or uses TLS older than 1.2. The log bucket's two denies exempt AWS service principals, so S3 log delivery is not blocked; the data bucket's have no exemption. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>A custom Checkov rule reads every bucket policy for the TLS deny, because the built-in check does not look at private buckets. Evidence: `cloud-baseline/policy/checkov/cb_4_tls_only_bucket_policy.py`, `cloud-baseline/tests/test_custom_tls_rule.py` (test) | Mitigated | Low (2) |
 | CB-03 | P1 | Elevation of privilege | Someone who should not read the bucket assumes the reader role | [T1078.004](https://attack.mitre.org/techniques/T1078/004/), [T1548.005](https://attack.mitre.org/techniques/T1548/005/) | Wildcard and account-root principals are rejected at plan time, and at least one named role or user is required. Evidence: `cloud-baseline/modules/secure-bucket/variables.tf`, `cloud-baseline/modules/secure-bucket/tests/input_validation.tftest.hcl` (terraform test)<br><br>The role can list one bucket and read its objects, nothing else, and a session lasts an hour. Evidence: `cloud-baseline/modules/secure-bucket/iam.tf`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test)<br><br>**What remains:** Same-account principals are trusted with no condition. MFA and session-name conditions are described in the README, not built, so an IAM user with long-lived keys and no MFA is accepted, and the access log cannot tell two people behind one trusted role apart. See F-CB-5. | Partly mitigated | High (6) |
 | CB-04 | D1 | Information disclosure | Any other identity in the account with S3 permissions reads or writes the bucket | [T1530](https://attack.mitre.org/techniques/T1530/), [T1619](https://attack.mitre.org/techniques/T1619/) | **Gap.** Both bucket policies only deny by transport. A test asserts that the data bucket's policy grants nothing, but nothing denies principals other than the reader role and the role that deploys. See F-CB-2. | Gap | High (6) |
 | CB-05 | D1 | Tampering | An identity in the account weakens the bucket's own controls after the apply | [T1685.002](https://attack.mitre.org/techniques/T1685/002/), [T1490](https://attack.mitre.org/techniques/T1490/) | An optional admin lock (admin_role_arns) denies, to every identity not listed, every non-read bucket action in a list classified against AWS's S3 service reference, including deleting or replacing the policy, the public access block, versioning, logging, lifecycle and encryption. Evidence: `cloud-baseline/modules/secure-bucket/main.tf`, `cloud-baseline/modules/secure-bucket/admin_lock_actions.json`, `cloud-baseline/modules/secure-bucket/tests/security_properties.tftest.hcl` (terraform test), `cloud-baseline/tests/test_admin_lock_actions.py` (test)<br><br>**What remains:** The lock is off by default and the scanned example does not set it, so a default deployment still has this gap, as the README's known limits say. None of it has been evaluated by AWS, and nothing compares the live bucket with the code after the apply. A wrong list is a lockout (CB-16). See F-CB-1. | Partly mitigated | High (6) |

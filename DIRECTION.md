@@ -272,6 +272,31 @@ then a code review) found these here.
     pointer was re-checked at the new commits, and the rows that cite those
     documents were re-read against the new text.
 
+28. **An independent review by another AI vendor found more**, each checked
+    here first. SA-03 and F-SA-1 treated the deploy-context store choice as
+    isolation from preview code; it is made by the app's own code, so a
+    Deploy Preview of changed code could open any store on the site. The
+    rows now say that keeping previews off is the control, and the diagram
+    shows the second store. The secure-app summary, SA-06 and flows F3 and
+    F12 now list everything the server receives (format version, IV,
+    lifetime, verifier hash), not "only the ciphertext". SA-04 and KC-SA-1
+    called a dead link a detection; the same 404 covers an expired or
+    mistyped link, so the last stage of KC-SA-1 is now "proceeds". The
+    cloud-baseline diagram now has the deploy role's OIDC exchange (F15) and
+    the apply to the log bucket (F16). FINDINGS.md no longer says every
+    finding was sent: F-SA-5 and F-CB-6 were not.
+29. **My own fix in item 26 was incomplete.** `pointer_list` dropped repeats
+    of the same rendered text, so two pointers to one file with different
+    labels still named it twice. It now groups by file and keeps each label
+    once; the test has a labelled case that failed before the change.
+30. **The modelled repositories changed again during the same pass**, after
+    the same review found code defects there: secure-app now brakes on the
+    expired backlog and keeps a leading U+FEFF, and secure-pipeline keeps
+    repository-root files out of every CI job. SA-03, SA-09, F-SA-1 and
+    F-SP-1 were re-read and updated against those commits, and F-SP-1 now
+    says that "every path the gate reads" was not true of the repository
+    root before that fix, a gap this model did not find.
+
 Things that are limits and not mistakes are in the README under "What this
 does not prove".
 

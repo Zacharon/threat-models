@@ -35,12 +35,12 @@ this was written, so evidence paths are printed as text, not links (see
 |---|---|---|---|---|---|---|---|---|---|---|
 | [cloud-baseline](models/cloud-baseline/README.md) | 16 | 3 | 11 | 1 | 1 | 5 | 15 | 2 | 84 | 6 |
 | [secure-app](models/secure-app/README.md) | 19 | 9 | 8 | 1 | 1 | 3 | 16 | 2 | 91 | 5 |
-| [secure-pipeline](models/secure-pipeline/README.md) | 14 | 3 | 8 | 1 | 2 | 4 | 9 | 2 | 72 | 4 |
-| **All** | 49 | 15 | 27 | 3 | 4 | 12 | 30 distinct | 6 | 247 | 15 |
+| [secure-pipeline](models/secure-pipeline/README.md) | 14 | 3 | 8 | 1 | 2 | 4 | 9 | 2 | 74 | 4 |
+| **All** | 49 | 15 | 27 | 3 | 4 | 12 | 30 distinct | 6 | 249 | 15 |
 
 ATT&CK version: Enterprise 20.1, 867 technique and sub-technique ids in the committed snapshot.
 
-Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 247 of 247 resolved, 0 failed, 0 skipped.
+Evidence pointers in the last committed run with the modelled repositories on disk ([reports/validation.md](reports/validation.md)): 249 of 249 resolved, 0 failed, 0 skipped.
 <!-- END GENERATED: numbers -->
 
 These lines are written by `python demo.py` from the YAML. The count of
@@ -107,7 +107,7 @@ Each model is one generated page under `models/`. Top to bottom:
 
 A Terraform module creates a data bucket, an access-log bucket and a read-only IAM role, with the security settings fixed in the module and a policy-as-code gate in CI. This model covers the bucket and its IAM as they would exist once applied, and the path a change takes from a pull request to an apply.
 
-16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `5dc445dfe959`.
+16 threats (3 mitigated, 11 partly mitigated, 1 gap, 1 accepted), 15 ATT&CK techniques, 2 kill chains, 6 findings. Modelled at `cloud-baseline` commit `9ec2c931f00c`.
 
 ```mermaid
 flowchart LR
@@ -119,7 +119,7 @@ flowchart LR
     X3["X3 Any other identity in<br/>the account"]
   end
   subgraph Z3["Z3 AWS IAM and STS"]
-    P1(["P1 STS and the reader<br/>role"])
+    P1(["P1 STS: the reader role,<br/>and the deploy role<br/>through GitHub OIDC"])
   end
   subgraph Z4["Z4 AWS S3: the two buckets"]
     D1[("D1 Data bucket")]
@@ -152,13 +152,15 @@ flowchart LR
   P4 -->|"F12 apply: bucket<br/>configuration"| D1
   P4 -->|"F13 apply: role, policy,<br/>trust"| P1
   P4 -->|"F14 state"| D4
+  P4 -->|"F15<br/>AssumeRoleWithWebIdentity<br/>with the job's OIDC token"| P1
+  P4 -->|"F16 apply: log bucket<br/>configuration"| D2
 ```
 
 ### [Burn Note, a one-time secret sharing web app](models/secure-app/README.md)
 
-A sender's browser encrypts a secret with AES-256-GCM, sends only the ciphertext to a Netlify Function, and puts the key in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
+A sender's browser encrypts a secret's content with AES-256-GCM and sends a Netlify Function the ciphertext, with its IV, lifetime, format version and the hash of a verifier derived from the key, never the key or the plaintext. The key goes in the link fragment. The recipient's browser fetches the ciphertext once, the server deletes it, and the browser decrypts it.
 
-19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `3d15ec495d42`.
+19 threats (9 mitigated, 8 partly mitigated, 1 gap, 1 accepted), 16 ATT&CK techniques, 2 kill chains, 5 findings. Modelled at `secure-app` commit `e21e1fff5c1e`.
 
 ```mermaid
 flowchart LR
@@ -188,6 +190,7 @@ flowchart LR
   subgraph Z7["Z7 Netlify storage"]
     D2[("D2 Blobs store secrets")]
     D3[("D3 Function log")]
+    D5[("D5 Blobs store secrets-<br/>nonproduction")]
   end
   subgraph Z8["Z8 Owner workstation and repository"]
     X4["X4 Owner"]
@@ -196,7 +199,7 @@ flowchart LR
   end
   X1 -->|"F1 plaintext typed"| P1
   P3 -->|"F2 pages and scripts"| P1
-  P1 -->|"F3 POST ciphertext, IV,<br/>lifetime, verifier hash"| P4
+  P1 -->|"F3 POST version,<br/>ciphertext, IV, lifetime,<br/>verifier hash"| P4
   P4 -->|"F4 requests under the<br/>limit"| P5
   P5 -->|"F5 create-only write"| D2
   P1 -->|"F6 link with id and key in<br/>the fragment"| D1
@@ -205,7 +208,7 @@ flowchart LR
   P2 -->|"F9 POST id and verifier<br/>after a click"| P4
   P4 -->|"F10 requests under the<br/>limit"| P6
   P6 -->|"F11 verify, claim,<br/>recheck, delete"| D2
-  P6 -->|"F12 ciphertext and IV"| P2
+  P6 -->|"F12 version, ciphertext<br/>and IV"| P2
   P2 -->|"F13 plaintext shown"| X2
   P7 -->|"F14 delete expired and set<br/>the intake flag"| D2
   P6 -->|"F15 event and one-way id<br/>tag"| D3
@@ -214,13 +217,14 @@ flowchart LR
   D4 -->|"F18 source and bundled<br/>dependencies"| P8
   P8 -->|"F19 static files and<br/>function bundles"| P3
   X4 -->|"F20 kill switch through<br/>the CLI"| D2
+  P5 -->|"F21 create-only write,<br/>draft and branch deploys<br/>of this code"| D5
 ```
 
 ### [The GitHub Actions security gate, as an attack surface](models/secure-pipeline/README.md)
 
 A workflow runs seven scanner stages, a negative control and the tests on every pull request, and a branch ruleset is meant to make those checks required before a merge. This model treats the pipeline itself as the target: the thing an attacker must defeat, corrupt or go around to land code on main.
 
-14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `dfdd97b78430`.
+14 threats (3 mitigated, 8 partly mitigated, 1 gap, 2 accepted), 9 ATT&CK techniques, 2 kill chains, 4 findings. Modelled at `secure-pipeline` commit `c5a277bfe47f`.
 
 ```mermaid
 flowchart LR
@@ -233,7 +237,7 @@ flowchart LR
   end
   subgraph Z3["Z3 GitHub-hosted runner"]
     P1(["P1 Job setup: checkout,<br/>pip, scanner install"])
-    P2(["P2 The gate: python -m<br/>gate"])
+    P2(["P2 The gate: python -m<br/>gate, run by<br/>scripts/run_gate.py"])
   end
   subgraph Z4["Z4 GitHub repository and settings"]
     P3(["P3 Actions: triggers,<br/>token, check runs"])
@@ -334,12 +338,12 @@ that does not match the id.
 
 | # | Severity | Repository | Finding | Status at the pinned commit |
 |---|---|---|---|---|
-| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved. CODEOWNERS owns every path the gate reads, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate proof against "a quiet edit". |
+| 1 | High | `secure-pipeline` | [F-SP-1](FINDINGS.md#f-sp-1): A pull request that edits the gate is judged by its own edited gate, and merging needs no second person | Partly resolved. CODEOWNERS owns every path on the gate's own path list, a separate ruleset requires code-owner review on them, the policy stage fails if that review is switched off or a gate file has no owner, and the job summary names gate files a pull request touches. What remains: with one maintainer the owner bypasses that review on every gate change (SP-14), the checks on such a change still come from the edited gate, and neither ruleset is applied. Since secure-pipeline dfdd97b the README's gate policy section states that limit instead of calling the gate proof against "a quiet edit". Up to dfdd97b that list did not cover what the gate could read from the repository root, which CODEOWNERS does not own: a root-level yaml.py ran inside the gate (found by a review on 2026-11-20, not by this model). Since c5a277b every CI step keeps the root off the front of Python's import path and pytest reads only tests/pytest.ini. |
 | 2 | Medium | `secure-pipeline` | [F-SP-2](FINDINGS.md#f-sp-2): The workflow check does not notice a gate step that has been made non-blocking | Resolved. continue-on-error, a swallowed exit code and a job-level `if:` are findings, an allowlist now defines what the workflow may contain, and the insecure fixture carries all three so the negative control requires them. |
 | 3 | Medium | `secure-pipeline` | [F-SP-3](FINDINGS.md#f-sp-3): Nothing checks that the ruleset is live, and today it is not applied | Open. Still nothing reads the live rulesets. The repository's DIRECTION.md says this needs a token with admin read access that could not be tested there. The README now states it as a known limit and a next step, and neither ruleset is applied. |
 | 4 | Medium | `cloud-baseline` | [F-CB-1](FINDINGS.md#f-cb-1): The bucket policies do not protect the bucket's own configuration, its old versions or its logs | Partly resolved. An optional admin lock now denies every bucket configuration action in a list classified against AWS's S3 service reference, plus deleting object versions and logs, to every identity not listed. What remains: it is off by default and the scanned example does not set it, so a default deployment still has the gap; uploads with a customer-provided key are not denied; none of it has been evaluated by AWS; and a wrong list is a lockout (CB-16, F-CB-6). |
 | 5 | Medium | `cloud-baseline` | [F-CB-2](FINDINGS.md#f-cb-2): The data bucket's policy restricts transport, not who may read | Open. Not built. The README's known limits now say it plainly: any identity in the account with broad S3 read in its own policy can read the bucket, and the admin lock's pattern would extend to reads. |
-| 6 | Medium | `secure-app` | [F-SA-1](FINDINGS.md#f-sa-1): Draft and superseded deploys run their own function code against the production store | Partly resolved. Drafts, branch deploys and previews now get a separate store chosen from the deploy context, the documents say to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has been observed on Netlify, and the fallback added a smaller gap (F-SA-5). |
+| 6 | Medium | `secure-app` | [F-SA-1](FINDINGS.md#f-sa-1): Draft and superseded deploys run their own function code against the production store | Partly resolved. Drafts and branch deploys of this code now get a separate store chosen from the deploy context (a Deploy Preview of changed code could still open any store, so previews stay off), the documents say to delete every deploy a fix replaces and to keep Deploy Previews off if the site is linked to GitHub, and live-check can ask an old permalink whether its API still answers. What remains: an earlier production deploy reaches the live store until it is deleted, each permalink is a separate rate-limit domain, none of it has been observed on Netlify, and the fallback added a smaller gap (F-SA-5). |
 | 7 | Medium | `cloud-baseline` | [F-CB-3](FINDINGS.md#f-cb-3): The documented deploy path trusts any branch, applies a plan nobody scanned and puts no ceiling on the role it edits | Resolved. docs/deploy-with-oidc.md now limits the production environment to main with a deployment-branch policy and a ref check in the job, scans the saved plan and applies that same file, and requires a permissions boundary on the deploy role and on every role it creates; the module gained reader_permissions_boundary_arn for that. It is documentation, as it was: nothing is wired up or evaluated by AWS, and its plan scan lacks one check demo.py adds. |
 | 8 | Medium | `cloud-baseline`, `secure-app` | [F-CB-4](FINDINGS.md#f-cb-4): Two of the three repositories have a CI gate and nothing that makes it block a merge | Partly resolved. Both repositories now commit a branch ruleset with no bypass actors that requires their CI job, each with a check that the required name matches the workflow. Neither ruleset is applied, so today a red check still blocks nothing. |
 | 9 | Low | `secure-app` | [F-SA-2](FINDINGS.md#f-sa-2): The deploy bundles the workstation's node_modules without reinstalling from the lockfile | Resolved. A confirmed deploy reinstalls node_modules from the lockfile with `npm ci --ignore-scripts`, then runs the tests and checks, then deploys. That path has not been run, and the deploy is still from the workstation rather than from a commit CI passed. |
