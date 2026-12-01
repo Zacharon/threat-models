@@ -494,3 +494,7 @@ MIT. See [LICENSE](LICENSE).
 The MIT license covers this repository's own code and text. The ATT&CK snapshot in
 `data/attack/` is MITRE's work, used under MITRE's terms: see
 [data/attack/NOTICE.md](data/attack/NOTICE.md).
+
+The history of this repository was rewritten on 2026-12-01 to add that notice to every
+commit; [docs/history-rewrite-2026-12-01.md](docs/history-rewrite-2026-12-01.md) maps the old
+commit ids to the new ones.
