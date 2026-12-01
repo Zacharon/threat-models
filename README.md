@@ -490,3 +490,7 @@ written next to each one so a reader can disagree.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The MIT license covers this repository's own code and text. The ATT&CK snapshot in
+`data/attack/` is MITRE's work, used under MITRE's terms: see
+[data/attack/NOTICE.md](data/attack/NOTICE.md).
