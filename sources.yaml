@@ -16,10 +16,10 @@
 repos:
   secure-app:
     commit: b7ede54abce555f2c1f179f08257e5c92be65f22
-    url: null
+    url: https://github.com/Zacharon/secure-app
   secure-pipeline:
     commit: 500daeaeb7e4395d25ef2f196c1db88a71c8e9fa
-    url: null
+    url: https://github.com/Zacharon/secure-pipeline
   cloud-baseline:
     commit: ffd7934061148c923f41109df6787ca127955975
-    url: null
+    url: https://github.com/Zacharon/cloud-baseline
