@@ -23,10 +23,11 @@ Nothing here is real customer data, and the validator's test fixtures are
 synthetic.
 
 **What has and has not been run.** Everything below was run on a Windows
-laptop. This repository has not been pushed, so its workflow is
-**not yet run on GitHub**. The modelled repositories were not published when
-this was written, so evidence paths are printed as text, not links (see
-[sources.yaml](sources.yaml)).
+laptop. This repository is public, but its workflow is
+**not yet run on GitHub**: GitHub has recorded no run of it. The three
+modelled repositories are public too, so each evidence path in the model
+tables and in [FINDINGS.md](FINDINGS.md) links to that file at the pinned
+commit (see [sources.yaml](sources.yaml)).
 
 ## The numbers
 
@@ -434,7 +435,8 @@ written next to each one so a reader can disagree.
   finding comes from reading code and documentation.
 - **No live system.** The secret sharing app is not deployed. The Terraform
   has not been applied, and no AWS account exists for this work. The pipeline
-  has never run on GitHub and its ruleset is not applied. Several findings
+  workflow has run on GitHub once, started by hand, and its ruleset is not
+  applied, so no merge has been blocked. Several findings
   depend on how Netlify, GitHub and AWS behave. The Netlify and GitHub
   statements were checked against their documentation on 2026-11-16. The AWS
   statements are from the author's knowledge of AWS documentation and were
@@ -458,17 +460,14 @@ written next to each one so a reader can disagree.
 
 ## What I would do next
 
-1. Publish the modelled repositories, set `url` for each in `sources.yaml`,
-   and regenerate so every evidence path becomes a link to the file at its
-   commit.
-2. Have CI check out the modelled repositories at the pinned commits, so the
+1. Have CI check out the modelled repositories at the pinned commits, so the
    evidence check runs there instead of being skipped.
-3. Send the two findings that came out of the re-pin (F-SA-5, F-CB-6) to their
+2. Send the two findings that came out of the re-pin (F-SA-5, F-CB-6) to their
    repositories, and recheck the open ones (F-SP-3, F-CB-2) when those
    repositories change.
-4. After the app is deployed, rerun its live check and move the rows that
+3. After the app is deployed, rerun its live check and move the rows that
    depend on Netlify's behaviour from "documented" to "observed".
-5. Add a second scenario per system using the Unified Kill Chain, and compare
+4. Add a second scenario per system using the Unified Kill Chain, and compare
    what it shows that the seven-stage chain hides.
 
 ## Layout

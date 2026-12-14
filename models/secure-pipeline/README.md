@@ -6,7 +6,7 @@ A workflow runs seven scanner stages, a negative control and the tests on every 
 
 Modelled repository: `secure-pipeline` at commit `500daeaeb7e4395d25ef2f196c1db88a71c8e9fa`. Every evidence path below is `secure-pipeline/<path>` at that commit and is checked by `python demo.py`.
 
-**The workflow has never run on GitHub and the ruleset is committed but not applied. This model describes the files as written and GitHub's documented behaviour.**
+**The workflow has run on GitHub once, started by hand at the pinned commit, and every job passed. The ruleset is committed but not applied, so no merge has been blocked. This model describes the files as written and GitHub's documented behaviour.**
 
 ## Scope
 
