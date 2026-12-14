@@ -159,7 +159,7 @@ def test_readme_says_what_it_must_and_makes_no_inflated_claim():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for required in (
         "An AI agent",
-        "not yet run on GitHub",
+        "ran on GitHub",
         "No penetration test",
         "No live system",
         "is not deployed",

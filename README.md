@@ -23,8 +23,9 @@ Nothing here is real customer data, and the validator's test fixtures are
 synthetic.
 
 **What has and has not been run.** Everything below was run on a Windows
-laptop. This repository is public, but its workflow is
-**not yet run on GitHub**: GitHub has recorded no run of it. The three
+laptop. This repository is public, and its workflow first
+**ran on GitHub** on 2026-12-14 and passed
+([run 49345669837](https://github.com/Zacharon/threat-models/actions/runs/49345669837)). The three
 modelled repositories are public too, so each evidence path in the model
 tables and in [FINDINGS.md](FINDINGS.md) links to that file at the pinned
 commit (see [sources.yaml](sources.yaml)).
