@@ -436,7 +436,7 @@ written next to each one so a reader can disagree.
   finding comes from reading code and documentation.
 - **No live system.** The secret sharing app is not deployed. The Terraform
   has not been applied, and no AWS account exists for this work. The pipeline
-  workflow has run on GitHub once, started by hand, and its ruleset is not
+  workflow has only run on GitHub when started by hand, and its ruleset is not
   applied, so no merge has been blocked. Several findings
   depend on how Netlify, GitHub and AWS behave. The Netlify and GitHub
   statements were checked against their documentation on 2026-11-16. The AWS
