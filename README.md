@@ -435,9 +435,12 @@ written next to each one so a reader can disagree.
 - **No penetration test.** Nobody attacked anything. Every threat and every
   finding comes from reading code and documentation.
 - **No live system.** The secret sharing app is not deployed. The Terraform
-  has not been applied, and no AWS account exists for this work. The pipeline
-  workflow has only run on GitHub when started by hand, and its ruleset is not
-  applied, so no merge has been blocked. Several findings
+  has not been applied, and no AWS account exists for this work. The pipeline is
+  the exception: since 2026-12-26 it runs on pull requests, its branch rule is
+  active, and GitHub has
+  [refused a merge](https://github.com/Zacharon/secure-pipeline/tree/main/evidence/merge-block)
+  because the checks failed. The findings describe the pinned commit from before
+  that day, so F-SP-3 still says the rule is not applied. Several findings
   depend on how Netlify, GitHub and AWS behave. The Netlify and GitHub
   statements were checked against their documentation on 2026-11-16. The AWS
   statements are from the author's knowledge of AWS documentation and were
